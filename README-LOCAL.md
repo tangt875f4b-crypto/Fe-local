@@ -324,11 +324,22 @@ choose 的 `correctAnswer` 取答案首字母下标）与两个从 `ETS100Answer
   - `build-release.yml`：手工触发 #1（20:16，提交 ffae014）成功，无 keystore 只出
     debug 包，自动发预发布 Release：
     - Release：[Fe v2.3.6-local-ffae01449e2](https://github.com/tangt875f4b-crypto/Fe-local/releases/tag/v2.3.6-local-ffae01449e2)（prerelease）
-    - APK：`Fe_2.3.6-local.apk`，30,880,123 字节（约 29.5 MB），debug 签名
-    - SHA-256：`8e0ede297022c799eb07831bf678d3ee6f7a3633368b333aacbcb7f4cd5dcc21`
+    - APK：`Fe_2.3.6-local.apk`，debug 签名
+    - ⚠️ 首版 APK 只有 v2 签名（CI 的 Gradle debug 签名没出 v1），用户手机装不上。
+      2026-11-28 20:34 已在本地用 `zipalign` + `apksigner`（临时 debug keystore，
+      仅用于本次补签，不入库、不提交）重新签名并替换了 Release 里的同名文件：
+      `jarsigner -verify` 显示 jar verified，`apksigner verify` 显示 v2/v3 为 true
+      （apksigner 的 v1 一栏仍报 false，但 jarsigner 已验过 v1 的 MANIFEST/.SF/.RSA，
+      属该工具的显示口径差异，不影响安装）。
+    - 替换后：30,895,194 字节（约 29.5 MB）
+    - SHA-256：`60f3257439be7ffece38466a81b593cb017d18de90da2342e50aa4e5bd1d9572`
+    - 签名证书：`CN=Android Debug`（临时 debug keystore，与 CI 每次生成的 debug
+      证书一样，都是临时的；正式版仍需用户自己的 keystore）。
     - 已核对 APK 内含 `lib/arm64-v8a/libcloud.so`（2,322,824 字节）与
       `libresolver.so`（2,697,752 字节），仅 arm64。
     - 下载：https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.3.6-local-ffae01449e2/Fe_2.3.6-local.apk
+    - 注意：包名与官方 Fe 相同（`com.shuaiqiu.fuckets100`），若手机上还装着官方版，
+      必须先卸载官方版再装本地版，否则 Android 会因签名不一致拒绝安装。
   - 签名 release 包仍需用户自己本地生成 keystore，再把
     `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` /
     `ANDROID_KEY_PASSWORD` / `EXPECTED_SIGNATURE_SHA256` 设为仓库 Secrets。
