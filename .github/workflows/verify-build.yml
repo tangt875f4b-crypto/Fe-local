@@ -1,0 +1,45 @@
+name: 验证编译
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: 构建 Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 配置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 授权 Gradle Wrapper
+        run: chmod +x ./gradlew
+
+      - name: 校验模块边界与兼容项
+        run: |
+          python3 scripts/architecture/check_module_boundaries.py
+          python3 scripts/architecture/check_compatibility.py
+
+      - name: 构建 Debug APK
+        run: ./gradlew assembleDebug --console=plain
+
+      - name: 运行单元测试
+        run: ./gradlew testDebugUnitTest --console=plain
+
+      - name: 记录解析器 .so 哈希
+        run: |
+          sha256sum app/src/main/jniLibs/arm64-v8a/*.so 2>/dev/null || echo "（.so 尚未上传，仅记录，跳过）"
+          echo "（仅记录仓库自带 .so 的哈希，不校验远端）"
