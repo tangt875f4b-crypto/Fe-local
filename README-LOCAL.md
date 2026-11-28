@@ -279,9 +279,13 @@ choose 的 `correctAnswer` 取答案首字母下标）与两个从 `ETS100Answer
     的默认值均已删；`RESOLVER_VERSION.txt` 等只提 `ets_resolver@7fb8a7a`，与签名无关）。
   - `laststudio/ets_resolver` 私有仓库引用：0 处（`fetch-latest-resolver` 整个目录已删）。
   - `api.ets100.com` / `cdn.subject.ets100.com`：保留，这是 ETS100 官方接口（本地版云端模式用它，不走 LastStudio）。
-  - 删文件断链检查：`AccountWebUrls`、`InAppRegisterScreen`、`fetch-latest-resolver`、
+  - 删文件断链检查：`InAppRegisterScreen`、`fetch-latest-resolver`、
     `update_remote_config.py`、`deploy-apk.yml`、`sync-public-docs.yml`、`FeAccountApi.BASE_URL`
     全仓无引用残留；`FeAccountProfileApi.request()` 已改为恒抛错（此前拼空 BASE_URL）。
+    ⚠️ 2026-11-28 晚 CI 证明这条当初查漏了：`AccountWebUrls.kt` 删掉后，
+    `ACCOUNT_CENTER_URL` 仍被 `AccountBindingsScreen.kt` / `FeAccountScreen.kt`
+    引用，导致 verify-build #1–#22 全部在 `compileDebugKotlin` 失败。
+    已修（提交 `ffae0144`，见 §4 CI 一节），之后全仓 grep 该常量 0 处。
 - **构建（Gradle，本机未成功——沙箱环境限制，非项目问题；未产出 APK，不要声称构建通过）**：
   - 尝试 1–5（wrapper + sdkmanager）：Java 的 `HttpURLConnection` 在沙箱出口代理做
     CONNECT 隧道时抛 `NoSuchElementException`（`doTunneling`），`./gradlew` 下载 Gradle
@@ -308,6 +312,26 @@ choose 的 `correctAnswer` 取答案首字母下标）与两个从 `ETS100Answer
     JDK 21 + SDK 37，`assembleDebug` + 单元测试）。本机工具链与隔离副本保留在
     `~/workspace/.build-tools/`、`~/workspace/.fe-build-test/`（可删）；重试前建议先在
     干净环境确认 Gradle 守护进程能握手。
+- **CI 验证（GitHub Actions，2026-11-28 晚，已通过 ✅）**：
+  - 仓库：`tangt875f4b-crypto/Fe-local`（公开），分支 main。
+  - `verify-build.yml`：#1–#22 全部失败，卡在 `compileDebugKotlin`——原因见上，
+    删 `AccountWebUrls.kt` 漏了 `ACCOUNT_CENTER_URL` 的 5 处引用；另 #20 的
+    `R.drawable.fe_logo` 报错只是当时 `fe_logo.png` 还没传上去。
+    修复提交 `ffae0144`（删掉“官网个人中心 / 在官网管理绑定”入口，邮箱提示改为
+    “本地版：邮箱绑定不可用”）后，**#23（ffae014）全部成功**：
+    检出、JDK 21、Gradle 缓存、模块边界与兼容校验、构建 Debug APK、单元测试、
+    解析器 .so 哈希记录，9 步全绿。
+  - `build-release.yml`：手工触发 #1（20:16，提交 ffae014）成功，无 keystore 只出
+    debug 包，自动发预发布 Release：
+    - Release：[Fe v2.3.6-local-ffae01449e2](https://github.com/tangt875f4b-crypto/Fe-local/releases/tag/v2.3.6-local-ffae01449e2)（prerelease）
+    - APK：`Fe_2.3.6-local.apk`，30,880,123 字节（约 29.5 MB），debug 签名
+    - SHA-256：`8e0ede297022c799eb07831bf678d3ee6f7a3633368b333aacbcb7f4cd5dcc21`
+    - 已核对 APK 内含 `lib/arm64-v8a/libcloud.so`（2,322,824 字节）与
+      `libresolver.so`（2,697,752 字节），仅 arm64。
+    - 下载：https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.3.6-local-ffae01449e2/Fe_2.3.6-local.apk
+  - 签名 release 包仍需用户自己本地生成 keystore，再把
+    `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` /
+    `ANDROID_KEY_PASSWORD` / `EXPECTED_SIGNATURE_SHA256` 设为仓库 Secrets。
 - **未核实（仍需真机/CI 验证）**：
   1. ~~`AppIntegrityGuard.ensureResolver / ensureCloud` 是否校验 APK 签名 / 包名~~ —— **已核实，见上**。
   2. `libcloud.so` 的云端模式是否还依赖 LastStudio 的 `cloud_mode` 授权之外的
