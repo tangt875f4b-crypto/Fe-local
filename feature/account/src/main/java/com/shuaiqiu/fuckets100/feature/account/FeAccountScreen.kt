@@ -1,18 +1,14 @@
 package com.shuaiqiu.fuckets100.feature.account
 
-import android.content.Intent
-import androidx.core.net.toUri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -23,7 +19,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.shuaiqiu.fuckets100.FeAccountGateState
 import com.shuaiqiu.fuckets100.cachedSessionOrNull
 import com.shuaiqiu.fuckets100.core.designsystem.SegmentedColumn
-import com.shuaiqiu.fuckets100.feature.shared.ACCOUNT_CENTER_URL
 import com.shuaiqiu.fuckets100.feature.shared.AccountInitialAvatar
 import com.shuaiqiu.fuckets100.feature.shared.AccountViewModel
 import kotlinx.coroutines.launch
@@ -39,7 +34,6 @@ fun FeAccountScreen(
     viewModel: AccountViewModel = hiltViewModel(),
     bindingsViewModel: AccountBindingsViewModel = hiltViewModel(),
 ) {
-    val context = LocalContext.current
     val manager = viewModel.manager
     val state by manager.gateState.collectAsState()
     val session = state.cachedSessionOrNull
@@ -135,12 +129,7 @@ fun FeAccountScreen(
             title = "其他",
             items = listOf(
                 {
-                    AccountActionRow(0, 2, "官网个人中心", Icons.AutoMirrored.Filled.OpenInNew, {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, ACCOUNT_CENTER_URL.toUri()))
-                    })
-                },
-                {
-                    AccountActionRow(1, 2, "退出登录", Icons.AutoMirrored.Filled.Logout,
+                    AccountActionRow(0, 1, "退出登录", Icons.AutoMirrored.Filled.Logout,
                         onClick = { logoutError = null; showLogoutConfirm = true },
                         destructive = true, enabled = !isLoggingOut,
                     )

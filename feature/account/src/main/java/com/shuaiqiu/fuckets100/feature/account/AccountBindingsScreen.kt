@@ -1,7 +1,5 @@
 package com.shuaiqiu.fuckets100.feature.account
 
-import android.content.Intent
-import androidx.core.net.toUri
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,7 +22,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.shuaiqiu.fuckets100.core.designsystem.TonalCard
-import com.shuaiqiu.fuckets100.feature.shared.ACCOUNT_CENTER_URL
 
 @Composable
 fun AccountBindingsScreen(
@@ -44,7 +41,6 @@ fun AccountBindingsScreen(
     val bindings = state.bindings
     val boundAccount = bindings?.etingshuo?.account
     val email = bindings?.email
-    val openWeb = { context.startActivity(Intent(Intent.ACTION_VIEW, ACCOUNT_CENTER_URL.toUri())) }
 
     LaunchedEffect(viewModel) { viewModel.refresh() }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -100,8 +96,7 @@ fun AccountBindingsScreen(
             }
         }
         if (!isEtingshuo) {
-            AccountMessage("邮箱绑定与验证在官网个人中心完成。")
-            Button(onClick = openWeb, modifier = Modifier.fillMaxWidth()) { Text("前往官网管理") }
+            AccountMessage("本地版：邮箱绑定不可用。")
         } else if (bindings != null) {
             if (boundAccount == null || showBindingForm) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -129,7 +124,6 @@ fun AccountBindingsScreen(
                         }
                         Text(if (boundAccount == null) "绑定账号" else "保存新绑定")
                     }
-                    TextButton(onClick = openWeb, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("在官网管理绑定") }
                     if (boundAccount != null) {
                         TextButton(onClick = { showBindingForm = false; password = "" }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("取消更换") }
                     }
@@ -141,7 +135,6 @@ fun AccountBindingsScreen(
                         onClick = { account = boundAccount; showBindingForm = true },
                         modifier = Modifier.fillMaxWidth(), enabled = !busy,
                     ) { Text("更换绑定") }
-                    OutlinedButton(onClick = openWeb, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text("在官网管理绑定") }
                     TextButton(
                         onClick = { showUnbindConfirm = true },
                         enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally),
