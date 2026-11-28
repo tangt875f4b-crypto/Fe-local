@@ -29,6 +29,28 @@ import org.json.JSONObject
 object ETS100AnswerReader {
 
     private const val TAG = "ETS100AnswerReader"
+
+    /**
+     * 本地版：本地文件模式（ROOT / SHIZUKU / DIRECT_READ）不依赖闭源解析器的授权。
+     *
+     * 背景：`.so` 自带完整性校验（签名/环境），策略固定在 so 内，Kotlin 侧的
+     * `integrityCheckEnabled=false` 开关只能跳过 Kotlin 侧的 `AppIntegrityGuard`，
+     * 管不到 so 内部。换签名后 `authorizeFeature()` 直接拒绝，导致 `requireAuthorized`
+     * 在列文件之前就抛异常，作业列表永远为空，纯 JSON 兜底解析也走不到。
+     * 本地模式改为：授权被拒只记日志，继续用纯 Kotlin 本地 JSON 兜底解析读题；
+     * 云端模式仍需 `.so`，被拒时继续抛错。
+     */
+    private suspend fun requireAuthorizedOrLocalFallback(context: Context, mode: ActivationMode) {
+        if (mode == ActivationMode.CLOUD) {
+            ResolverAuthorizer.requireAuthorized(context)
+            return
+        }
+        try {
+            ResolverAuthorizer.requireAuthorized(context)
+        } catch (e: ResolverAuthorizationDeniedException) {
+            Log.w(TAG, "解析器授权被拒，本地模式走纯 JSON 兜底解析: ${e.message}")
+        }
+    }
     private const val DIRECT_READ_PARALLEL_PARSE_LIMIT = 4
     private const val PRIVILEGED_PARALLEL_PARSE_LIMIT = 4
     private const val RESOURCE_SCAN_CACHE_TTL_MS = 15_000L
@@ -199,7 +221,7 @@ object ETS100AnswerReader {
             return emptyList()
         }
 
-        kotlinx.coroutines.runBlocking { ResolverAuthorizer.requireAuthorized(context) }
+        kotlinx.coroutines.runBlocking { requireAuthorizedOrLocalFallback(context, mode) }
         val reader = try {
             ETS100FileReader.getReader(mode, context)
         } catch (e: Exception) {
@@ -268,7 +290,7 @@ object ETS100AnswerReader {
             return@coroutineScope emptyList()
         }
 
-        ResolverAuthorizer.requireAuthorized(context)
+        requireAuthorizedOrLocalFallback(context, mode)
         val reader = try {
             ETS100FileReader.getReader(mode, context)
         } catch (e: Exception) {
@@ -764,7 +786,7 @@ object ETS100AnswerReader {
             return null
         }
 
-        kotlinx.coroutines.runBlocking { ResolverAuthorizer.requireAuthorized(context) }
+        kotlinx.coroutines.runBlocking { requireAuthorizedOrLocalFallback(context, mode) }
 
         val reader = try {
             ETS100FileReader.getReader(mode, context)
