@@ -27,6 +27,9 @@ internal suspend fun autoCompleteRequest(
     val bodyData = mapOf("r" to route, "params" to params)
     return ETS100ApiClient.postRequest(endpoint, bodyData).mapCatching { responseBody ->
         val json = responseBody.parseJson()
+        // 诊断日志：自动完成的提交是否落账只能看服务器原样返回，截断到 2000 字
+        // 防刷屏；响应体不含 token，只含作业/分数 JSON。
+        Log.i(TAG, "$route 响应: ${responseBody.take(2000)}")
         val code = json.optInt("code", -999)
         if (code != -999 && code != 0) {
             throw Exception("$route 失败: ${json.optString("msg", "")} ($code)")

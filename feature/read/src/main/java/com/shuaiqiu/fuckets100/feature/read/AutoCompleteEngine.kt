@@ -352,7 +352,9 @@ internal class AutoCompleteEngine(
             "homework_score_rate" to scoreRate,
             "homework_complete_rate" to 1_000_000,
             "homework_use_time" to finalUseTime,
-            "seq_id" to "",
+            // seq_id 必须与逐题同步用同一个会话 seq_id：同步时用 sessionSeqId，
+            // 上报/提交传空串会导致服务器找不到本次作答会话，返回成功却不落账。
+            "seq_id" to sessionSeqId,
             "is_confirm_commit" to 1,
             "resource_id" to resourceId,
             "parent_account_id" to session.parentId,
@@ -363,7 +365,8 @@ internal class AutoCompleteEngine(
             throw AutoCompleteException("上报成绩失败：${it.message ?: "未知错误"}")
         }
 
-        // 辅助提交（忽略失败）
+        // 提交作业：失败不抛错（上报成绩已先行），但必须留痕，否则作业状态
+        // 翻不过去也看不出来；seq_id 同上报，与逐题同步用同一个会话 seq_id。
         runCatching {
             callWithTokenRefresh(session) { token ->
                 ETS100ApiClient.submitHomework(
@@ -371,11 +374,13 @@ internal class AutoCompleteEngine(
                     mapOf(
                         "homework_id" to homeworkIdValue,
                         "resource_id" to resourceId,
-                        "seq_id" to "",
+                        "seq_id" to sessionSeqId,
                         "use_time" to finalUseTime,
                     ),
                 )
-            }
+            }.getOrThrow()
+        }.onFailure {
+            Log.w("AutoCompleteEngine", "提交作业失败（作业可能保持未完成）: ${it.message}")
         }
 
         onStage(stage(7, 95, totalQuestions = questions.size))
