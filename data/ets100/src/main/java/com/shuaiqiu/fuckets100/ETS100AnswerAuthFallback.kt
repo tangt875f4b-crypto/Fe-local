@@ -45,7 +45,7 @@ internal suspend fun requireAuthorizedOrLocalFallback(context: Context, mode: Ac
  * 注意：public 而非 internal——调用方在 `:feature:read` 模块，Kotlin 的
  * internal 跨模块不可见；本文件已有同名解析器兜底是 internal，仅限本模块内用。
  */
-fun requireCloudAuthorizedOrLocalFallback(context: Context, mode: ActivationMode) {
+suspend fun requireCloudAuthorizedOrLocalFallback(context: Context, mode: ActivationMode) {
     if (mode == ActivationMode.CLOUD) {
         ResolverAuthorizer.requireCloudAuthorized(context)
         return
