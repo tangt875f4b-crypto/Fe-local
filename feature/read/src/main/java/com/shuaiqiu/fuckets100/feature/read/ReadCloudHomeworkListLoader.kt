@@ -153,7 +153,7 @@ internal suspend fun loadCloudHomeworkListResult(
     if (responses.isEmpty() && isTokenExpiredMessage(lastError?.message)) {
         val renewed = renewEts100Token(context)
         if (renewed != null) {
-            ReadCloudLog.info("✓ Token 已过期，已使用保存的账号密码自动重新登录")
+            ReadCloudLog.info("✓ Token 已过期，已自动刷新 Token")
             responses = requestHomeworkLists(renewed)
         }
     }

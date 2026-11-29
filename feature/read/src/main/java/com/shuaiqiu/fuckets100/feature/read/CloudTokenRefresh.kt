@@ -36,11 +36,25 @@ internal fun invalidateTokenIfExpired(context: Context, message: String?) {
 }
 
 /**
- * 使用本地保存的手机号 + 密码重新登录 E 听说，刷新 token 并写回本地。
+ * Token 过期时先同会话刷新，刷新失败再用保存的账号密码重新登录。
  *
- * 只有密码登录才能自动重登；讯飞网页登录没有保存密码，需要用户重新走网页登录。
+ * 之前这里直接账号密码重新登录：每次 token 过期都会在服务器上建一个新
+ * 会话、换一个设备绑定，把 E听说顶下线。改成先调 `refreshToken`——
+ * `/user/rebind-code` 只带旧 token 续期，不产生新登录、不换设备码，
+ * 不会顶号；只有刷新失败（token 已彻底失效）才走重新登录兜底。
+ * 同会话刷新只需要旧 token，所以讯飞网页登录也能用，不再仅限密码登录。
  */
 internal suspend fun renewEts100Token(context: Context): String? {
+    val oldToken = ETS100AuthManager.getToken(context).orEmpty()
+    if (oldToken.isNotBlank()) {
+        val refreshed = runCatching { ETS100ApiClient.refreshToken(oldToken) }.getOrNull()
+        if (!refreshed.isNullOrBlank()) {
+            ETS100AuthManager.updateToken(context, refreshed)
+            Log.i(TAG, "已通过同会话刷新更新 Token（未重新登录，不顶号）")
+            return refreshed
+        }
+        Log.w(TAG, "同会话刷新失败，尝试账号密码重新登录")
+    }
     if (ETS100AuthManager.getLoginMethod(context) != ETS100AuthManager.LOGIN_METHOD_PASSWORD) {
         Log.w(TAG, "当前登录方式不支持自动重新登录：${ETS100AuthManager.getLoginMethod(context)}")
         return null
