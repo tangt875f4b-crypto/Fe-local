@@ -1,6 +1,7 @@
 package com.shuaiqiu.fuckets100.feature.read
 
 import android.content.Context
+import com.shuaiqiu.fuckets100.ActivationMode
 import com.shuaiqiu.fuckets100.CloudContent
 import com.shuaiqiu.fuckets100.CloudHomeworkState
 import com.shuaiqiu.fuckets100.ETS100AnswerReader
@@ -11,12 +12,11 @@ import com.shuaiqiu.fuckets100.ETS100HomeworkClassifier
 import com.shuaiqiu.fuckets100.ETS100AuthManager
 import com.shuaiqiu.fuckets100.PaperSource
 import com.shuaiqiu.fuckets100.PaperSourceExporter
-import com.shuaiqiu.fuckets100.ResolverAuthorizer
 import com.shuaiqiu.fuckets100.ResolverAuthorizationDeniedException
+import com.shuaiqiu.fuckets100.SettingsManager
 import com.shuaiqiu.fuckets100.ZipPasswordGenerator
+import com.shuaiqiu.fuckets100.requireCloudAndResolverAuthorizedOrLocalFallback
 import java.io.File
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -56,13 +56,12 @@ internal suspend fun downloadAndParseCloudPaper(
     val cacheKey = cloudHomeworkCacheKey(status, homeworkInfo)
 
     try {
-        // 并发执行授权校验以消除串行网络等待
-        coroutineScope {
-            val cloudAuth = async { ResolverAuthorizer.requireCloudAuthorized(context) }
-            val resolverAuth = async { ResolverAuthorizer.requireAuthorized(context) }
-            cloudAuth.await()
-            resolverAuth.await()
-        }
+        // 本地版：本地模式下授权被拒只记日志，继续下载解析（自动完成走官方
+        // ETS 接口 + 纯 Kotlin 模板，不依赖 .so）；云端模式仍硬性要求授权。
+        requireCloudAndResolverAuthorizedOrLocalFallback(
+            context,
+            SettingsManager.getSavedActivationMode() ?: ActivationMode.DEFAULT,
+        )
     } catch (e: ResolverAuthorizationDeniedException) {
         return CloudPaperResult.AuthDenied(e.message ?: "答案解析功能当前不可用", longToast = true)
     } catch (e: Exception) {

@@ -56,3 +56,34 @@ suspend fun requireCloudAuthorizedOrLocalFallback(context: Context, mode: Activa
         Log.w(TAG, "云端库授权被拒，本地模式继续走官方 ETS 接口提交: ${e.message}")
     }
 }
+
+/**
+ * 云端作业下载的双重授权本地兜底：下载解析流水线入口同时校验云端库授权
+ * 与解析器授权，两道都调 `ResolverAuthorizer` 的原始方法，root 机上 `.so`
+ * 环境校验失败会直接返回 AuthDenied，自动完成连下载都走不到，界面只剩
+ * 红字“运行环境或应用完整性异常”。
+ *
+ * 本地模式改为：两道授权被拒都只记日志，继续下载解析——后半程本来就不
+ * 依赖 `.so`：出题是纯 Kotlin JSON 解析（`parseContentJson`），官方模板
+ * 合并失败会保持逐包结果，`parseContentNative` 已有 runCatching 兜底，
+ * 分类失败返回 null；云端模式仍硬性要求两道授权，被拒时继续抛错。
+ *
+ * 注意：public 而非 internal——调用方在 `:feature:read` 模块。
+ */
+suspend fun requireCloudAndResolverAuthorizedOrLocalFallback(context: Context, mode: ActivationMode) {
+    if (mode == ActivationMode.CLOUD) {
+        ResolverAuthorizer.requireCloudAuthorized(context)
+        ResolverAuthorizer.requireAuthorized(context)
+        return
+    }
+    try {
+        ResolverAuthorizer.requireCloudAuthorized(context)
+    } catch (e: ResolverAuthorizationDeniedException) {
+        Log.w(TAG, "云端库授权被拒，本地模式继续下载解析: ${e.message}")
+    }
+    try {
+        ResolverAuthorizer.requireAuthorized(context)
+    } catch (e: ResolverAuthorizationDeniedException) {
+        Log.w(TAG, "解析器授权被拒，本地模式继续下载解析: ${e.message}")
+    }
+}
