@@ -5,11 +5,8 @@ import android.util.Log
 import com.shuaiqiu.fuckets100.CloudHomeworkState
 import com.shuaiqiu.fuckets100.ETS100AnswerReader
 import com.shuaiqiu.fuckets100.ETS100ApiClient
-import com.shuaiqiu.fuckets100.ETS100AuthManager
 import com.shuaiqiu.fuckets100.ETS100CloudTemplate
 import com.shuaiqiu.fuckets100.FeAccountManager
-import com.shuaiqiu.fuckets100.ResolverAuthorizationDeniedException
-import com.shuaiqiu.fuckets100.ResolverAuthorizer
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,8 +35,6 @@ internal class AutoCompleteEngine(
     private val accountManager: FeAccountManager,
 ) {
 
-    private data class Session(var token: String, val parentId: String)
-
     private data class OfficialSnapshot(
         val totalPoint: Double,
         val scoreRows: List<JSONObject>,
@@ -64,7 +59,7 @@ internal class AutoCompleteEngine(
         cloudBaseUrl: String,
         onStage: (AutoStageUpdate) -> Unit,
     ): AutoRunResult {
-        val session = resolveSession()
+        val session = resolveSession(context)
         currentCoroutineContext().ensureActive()
 
         onStage(stage(0, 5))
@@ -431,30 +426,6 @@ internal class AutoCompleteEngine(
     }
 
     // ==================== 会话 ====================
-
-    /** 会话：只复用已保存的 E 听说登录，不再访问 LastStudio 绑定会话。 */
-    private suspend fun resolveSession(): Session {
-        try {
-            ResolverAuthorizer.requireCloudAuthorized(context)
-        } catch (e: ResolverAuthorizationDeniedException) {
-            throw AutoCompleteException(e.message ?: "云端模式当前不可用")
-        }
-
-        val loginMethod = ETS100AuthManager.getLoginMethod(context)
-        if (loginMethod == ETS100AuthManager.LOGIN_METHOD_PASSWORD ||
-            loginMethod == ETS100AuthManager.LOGIN_METHOD_CHANGYAN_WEB
-        ) {
-            val token = ETS100AuthManager.getToken(context).orEmpty()
-            val parentId = ETS100AuthManager.getParentAccountId(context).orEmpty()
-            if (token.isEmpty() || parentId.isEmpty()) {
-                throw AutoCompleteException("请登录E听说账号")
-            }
-            return Session(token, parentId)
-        }
-
-        // LastStudio 账号服务已停用：不再请求绑定会话，统一要求登录 E 听说账号。
-        throw AutoCompleteException("LastStudio 账号已停用，请登录 E 听说账号")
-    }
 
     /**
      * 自动完成的每个官方请求都经过这里：token 过期（20004）时用保存的手机号

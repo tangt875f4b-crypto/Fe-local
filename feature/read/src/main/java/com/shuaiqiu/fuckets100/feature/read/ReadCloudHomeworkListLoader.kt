@@ -1,13 +1,15 @@
 package com.shuaiqiu.fuckets100.feature.read
 
 import android.content.Context
+import com.shuaiqiu.fuckets100.ActivationMode
 import com.shuaiqiu.fuckets100.CloudHomeworkState
 import com.shuaiqiu.fuckets100.ETS100ApiClient
 import com.shuaiqiu.fuckets100.ETS100AuthManager
 import com.shuaiqiu.fuckets100.FeAccountApi
 import com.shuaiqiu.fuckets100.FeAccountManager
-import com.shuaiqiu.fuckets100.ResolverAuthorizer
 import com.shuaiqiu.fuckets100.ResolverAuthorizationDeniedException
+import com.shuaiqiu.fuckets100.requireCloudAuthorizedOrLocalFallback
+import com.shuaiqiu.fuckets100.SettingsManager
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -41,8 +43,16 @@ internal suspend fun loadCloudHomeworkListResult(
         return CloudHomeworkListResult.Failure("请登录E听说账号")
     }
 
+    // 本地版：只有明确选了云端模式才硬性要求云端库授权。本地模式下列表
+    // 走官方 ETS 接口，不依赖 .so；授权被拒（root 机上 .so 环境校验
+    // 失败，红条“运行环境或应用完整性异常”）只记日志，继续拉列表。
+    // 未保存过模式时默认 DEFAULT：云端模式只能由用户明确选择，不会
+    // 从检测里来，所以默认本地兜底是安全的。
     try {
-        ResolverAuthorizer.requireCloudAuthorized(context)
+        requireCloudAuthorizedOrLocalFallback(
+            context,
+            SettingsManager.getSavedActivationMode() ?: ActivationMode.DEFAULT,
+        )
     } catch (e: ResolverAuthorizationDeniedException) {
         return CloudHomeworkListResult.Failure(e.message ?: "云端模式当前不可用")
     }

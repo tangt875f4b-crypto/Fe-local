@@ -28,3 +28,31 @@ internal suspend fun requireAuthorizedOrLocalFallback(context: Context, mode: Ac
         Log.w(TAG, "解析器授权被拒，本地模式走纯 JSON 兜底解析: ${e.message}")
     }
 }
+
+/**
+ * 云端库授权的本地兜底：自动完成走的不是 LastStudio 云端，而是官方 ETS 接口。
+ *
+ * 背景：自动完成全程不调 `.so` 解析——作业列表、逐题提交、评分 XML 上传
+ * 都是 `ETS100ApiClient`（官方 ETS 接口，用用户自己的 e听说账号 token），
+ * 出题是本地 JSON + 纯 Kotlin 模板解析。`requireCloudAuthorized` 只是 Fe
+ * 自家云端库的一道本地门，`.so` 内部完整性校验（环境型，root 机过不去）
+ * 在这道门上拒绝，自动完成连作业列表都拉不到，表现为红条
+ * “运行环境或应用完整性异常” + 列表为空、开始按钮灰掉。
+ *
+ * 本地模式改为：授权被拒只记日志，继续走官方 ETS 接口；云端模式仍需
+ * `.so`，被拒时继续抛错。
+ *
+ * 注意：public 而非 internal——调用方在 `:feature:read` 模块，Kotlin 的
+ * internal 跨模块不可见；本文件已有同名解析器兜底是 internal，仅限本模块内用。
+ */
+fun requireCloudAuthorizedOrLocalFallback(context: Context, mode: ActivationMode) {
+    if (mode == ActivationMode.CLOUD) {
+        ResolverAuthorizer.requireCloudAuthorized(context)
+        return
+    }
+    try {
+        ResolverAuthorizer.requireCloudAuthorized(context)
+    } catch (e: ResolverAuthorizationDeniedException) {
+        Log.w(TAG, "云端库授权被拒，本地模式继续走官方 ETS 接口提交: ${e.message}")
+    }
+}
