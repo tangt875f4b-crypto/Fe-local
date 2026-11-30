@@ -1,6 +1,7 @@
 package com.shuaiqiu.fuckets100
 
 import android.util.Log
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 
 private const val TAG = "ETS100ApiClient"
 
@@ -30,6 +31,7 @@ internal suspend fun autoCompleteRequest(
         // 诊断日志：自动完成的提交是否落账只能看服务器原样返回，截断到 2000 字
         // 防刷屏；响应体不含 token，只含作业/分数 JSON。
         Log.i(TAG, "$route 响应: ${responseBody.take(2000)}")
+        FeFileLog.line("$route 响应: ${responseBody.take(2000)}")
         val code = json.optInt("code", -999)
         if (code != -999 && code != 0) {
             throw Exception("$route 失败: ${json.optString("msg", "")} ($code)")
@@ -73,14 +75,15 @@ internal suspend fun ets100CheckStart(
     )
 }
 
-/** POST /g/homework/score-drop（重新提交前清掉官方旧分：resource_id/seq_id 置空、不带 parent） */
+/** POST /g/homework/score-drop（重新提交前清掉官方旧分：须带真实 resource_id，置空会报 400 参数错误；seq_id 仍置空、不带 parent） */
 internal suspend fun ets100ScoreDrop(
     token: String,
-    homeworkId: String
+    homeworkId: String,
+    resourceId: String = "",
 ): Result<org.json.JSONObject> {
     val params = autoCompleteCommonParams(token)
     params["homework_id"] = autoCompleteHomeworkId(homeworkId)
-    params["resource_id"] = ""
+    params["resource_id"] = resourceId
     params["seq_id"] = ""
     Log.d(TAG, "scoreDrop: homeworkId=$homeworkId")
     return autoCompleteRequest(

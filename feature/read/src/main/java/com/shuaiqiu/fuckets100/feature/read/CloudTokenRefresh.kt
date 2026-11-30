@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.shuaiqiu.fuckets100.ETS100ApiClient
 import com.shuaiqiu.fuckets100.ETS100AuthManager
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 
 private const val TAG = "CloudTokenRefresh"
 
@@ -36,13 +37,13 @@ internal fun invalidateTokenIfExpired(context: Context, message: String?) {
 }
 
 /**
- * Token 过期时先同会话刷新，刷新失败再用保存的账号密码重新登录。
- *
- * 之前这里直接账号密码重新登录：每次 token 过期都会在服务器上建一个新
- * 会话、换一个设备绑定，把 E听说顶下线。改成先调 `refreshToken`——
- * `/user/rebind-code` 只带旧 token 续期，不产生新登录、不换设备码，
- * 不会顶号；只有刷新失败（token 已彻底失效）才走重新登录兜底。
+ * Token 过期时按顺序续期：
+ * 1. 先同会话刷新旧 token（`/user/rebind-code`，不产生新登录，不顶号）；
+ * 2. 刷新失败后，先 root 复用 e听说自己的登录态（读它私有存储的 token/device_code），
+ *    复用成功即直接用，不重新登录，不顶号；
+ * 3. 复用也失败，才用保存的账号密码重新登录兜底（会建新会话，可能顶号）。
  * 同会话刷新只需要旧 token，所以讯飞网页登录也能用，不再仅限密码登录。
+ * 每个结局只记一行日志（logcat + 文件日志），不记 token 值。
  */
 internal suspend fun renewEts100Token(context: Context): String? {
     val oldToken = ETS100AuthManager.getToken(context).orEmpty()
@@ -51,18 +52,32 @@ internal suspend fun renewEts100Token(context: Context): String? {
         if (!refreshed.isNullOrBlank()) {
             ETS100AuthManager.updateToken(context, refreshed)
             Log.i(TAG, "已通过同会话刷新更新 Token（未重新登录，不顶号）")
+            FeFileLog.line("Token 续期：同会话刷新成功，未重新登录")
             return refreshed
         }
-        Log.w(TAG, "同会话刷新失败，尝试账号密码重新登录")
+        Log.w(TAG, "同会话刷新失败，尝试复用 e听说登录态")
+        FeFileLog.line("Token 续期：同会话刷新失败，尝试复用 e听说登录态")
+    }
+    val imported = runCatching { EtsSessionImport.importSession() }.getOrNull()
+    if (imported != null && imported.token.isNotBlank()) {
+        if (imported.deviceCode.isNotBlank()) {
+            ETS100AuthManager.saveDeviceCode(context, imported.deviceCode)
+        }
+        ETS100AuthManager.updateToken(context, imported.token)
+        Log.i(TAG, "已复用 e听说登录态，未重新登录")
+        FeFileLog.line("Token 续期：已复用 e听说登录态，未重新登录")
+        return imported.token
     }
     if (ETS100AuthManager.getLoginMethod(context) != ETS100AuthManager.LOGIN_METHOD_PASSWORD) {
         Log.w(TAG, "当前登录方式不支持自动重新登录：${ETS100AuthManager.getLoginMethod(context)}")
+        FeFileLog.line("Token 续期失败：当前登录方式不支持自动重新登录")
         return null
     }
     val phone = ETS100AuthManager.getPhone(context).orEmpty()
     val password = ETS100AuthManager.getPassword(context).orEmpty()
     if (phone.isEmpty() || password.isEmpty()) {
         Log.w(TAG, "缺少已保存的账号或密码，无法自动重新登录")
+        FeFileLog.line("Token 续期失败：缺少已保存的账号或密码")
         return null
     }
     return runCatching {
@@ -73,8 +88,10 @@ internal suspend fun renewEts100Token(context: Context): String? {
         ).getOrThrow().token
     }.onFailure {
         Log.w(TAG, "自动重新登录失败：${it.message}")
+        FeFileLog.line("Token 续期：账号密码重新登录失败（${it.message}）")
     }.getOrNull()?.takeIf { it.isNotBlank() }?.also {
         ETS100AuthManager.updateToken(context, it)
         Log.i(TAG, "已使用保存的账号密码重新登录并刷新 Token")
+        FeFileLog.line("Token 续期：账号密码重新登录成功（可能顶号）")
     }
 }

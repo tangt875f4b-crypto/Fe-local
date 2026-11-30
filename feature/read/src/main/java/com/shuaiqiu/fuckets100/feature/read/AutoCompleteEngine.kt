@@ -7,6 +7,7 @@ import com.shuaiqiu.fuckets100.ETS100AnswerReader
 import com.shuaiqiu.fuckets100.ETS100ApiClient
 import com.shuaiqiu.fuckets100.ETS100CloudTemplate
 import com.shuaiqiu.fuckets100.FeAccountManager
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,7 +59,12 @@ internal class AutoCompleteEngine(
         targetRatio: Double,
         cloudBaseUrl: String,
         onStage: (AutoStageUpdate) -> Unit,
-    ): AutoRunResult {
+    ): AutoRunResult = FeFileLog.runScoped(context, homework.id, homework.name) {
+        runInternal(homework, targetRatio, cloudBaseUrl, onStage)
+    }
+
+    private suspend fun runInternal(homework: ETS100ApiClient.HomeworkInfo, targetRatio: Double,
+        cloudBaseUrl: String, onStage: (AutoStageUpdate) -> Unit): AutoRunResult {
         val session = resolveSession(context)
         currentCoroutineContext().ensureActive()
 
@@ -98,10 +104,11 @@ internal class AutoCompleteEngine(
         // 官方作业信息预读：total_point 是官方唯一权威分母，score[] 是官方逐题记录
         val snapshot = readOfficialSnapshot(session, homework, resourceId)
 
-        // score-drop：重新提交前先清掉官方旧分（resource_id 置空、不带 parent_account_id）
+        // score-drop：重新提交前先清掉官方旧分（带 checkstart 拿到的真实 resource_id；
+        // 置空会报 400 参数错误；seq_id 仍置空、不带 parent_account_id）
         runCatching {
             callWithTokenRefresh(session) { token ->
-                ETS100ApiClient.scoreDrop(token, homework.id)
+                ETS100ApiClient.scoreDrop(token, homework.id, resourceId)
             }.getOrThrow()
         }
 
@@ -286,6 +293,8 @@ internal class AutoCompleteEngine(
                     awardedScore = round2(awarded),
                     maxScore = round2(qPoint),
                     iseScore = round2(qScore),
+                    entityId = question.entityId,
+                    syncOrder = syncOrder,
                 )
             )
 
@@ -358,6 +367,15 @@ internal class AutoCompleteEngine(
             "is_confirm_commit" to 1,
             "resource_id" to resourceId,
             "parent_account_id" to session.parentId,
+            // 逐题明细：服务器按 detail 逐题落账；缺了它 report-score 只回空 body，不记分。
+            // entity_id / order 与逐题 sync-v2 用的一致，score 为该题上报分（两位小数）。
+            "detail" to questionResults.map {
+                mapOf<String, Any>(
+                    "entity_id" to it.entityId,
+                    "order" to it.syncOrder,
+                    "score" to format2(it.awardedScore),
+                )
+            },
         )
         callWithTokenRefresh(session) { token ->
             ETS100ApiClient.reportScore(token, reportParams)
@@ -413,6 +431,7 @@ internal class AutoCompleteEngine(
 
         val completedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date())
         onStage(stage(7, 100, label = "作业自动完成已顺利完成并提交成功！", totalQuestions = questions.size))
+        FeFileLog.line("完成：上报 ${reportedScore}/${paperTotal} 分，云端回读 ${officialPoint} 分，用时 ${readback.useTime ?: finalUseTime} 秒，submit_time=${readback.submitTime?.ifBlank { "空（未提交或未落账）" } ?: "空（未提交或未落账）"}")
 
         return AutoRunResult(
             homeworkId = homework.id,

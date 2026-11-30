@@ -37,6 +37,9 @@ data class AutoQuestionResult(
     val awardedScore: Double,
     val maxScore: Double,
     val iseScore: Double = 0.0,
+    // 逐题同步时用的 entity_id / sync order：report-score 的 detail 明细复用
+    val entityId: String = "",
+    val syncOrder: Int = 0,
 )
 
 /** 自动完成：一次任务的最终结果（同时用于历史记录）。 */

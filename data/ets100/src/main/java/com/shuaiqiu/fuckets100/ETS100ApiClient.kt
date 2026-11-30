@@ -490,7 +490,8 @@ object ETS100ApiClient {
     suspend fun scoreDrop(
         token: String,
         homeworkId: String,
-    ): Result<org.json.JSONObject> = ets100ScoreDrop(token, homeworkId)
+        resourceId: String = "",
+    ): Result<org.json.JSONObject> = ets100ScoreDrop(token, homeworkId, resourceId)
 
     /** 逐题作答同步（官方记账的唯一入口）。 */
     suspend fun syncQuestion(
