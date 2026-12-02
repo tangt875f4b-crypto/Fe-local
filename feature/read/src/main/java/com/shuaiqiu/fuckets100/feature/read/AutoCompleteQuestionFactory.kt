@@ -1,9 +1,16 @@
 package com.shuaiqiu.fuckets100.feature.read
 
+import android.util.Log
 import com.shuaiqiu.fuckets100.ETS100AnswerReader
 import com.shuaiqiu.fuckets100.ETS100CloudTemplate
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import java.util.Locale
 import org.json.JSONObject
+
+private const val TAG = "AutoCompleteQuestionFactory"
+
+/** 节内兜底 entity_id 的格式（数字_数字，如 0_0）；官方 stid 是纯数字，不会长这样。 */
+private val FALLBACK_ENTITY_ID = Regex("^\\d+_\\d+$")
 
 /**
  * 题目展开：官方合并 paper → 解析器原始包 → 已解析 sections。
@@ -11,15 +18,24 @@ import org.json.JSONObject
  * `resolve_content_with_resolver` 与 `runner.py` 的 `_flatten_questions`。
  */
 internal fun buildAutoQuestions(success: CloudPaperResult.Success): List<AutoQuestion> {
-    success.officialPaper?.let { paper ->
-        val built = fromOfficialPaper(paper)
-        if (built.isNotEmpty()) return built
+    val built: List<AutoQuestion> = run {
+        success.officialPaper?.let { paper ->
+            val fromOfficial = fromOfficialPaper(paper)
+            if (fromOfficial.isNotEmpty()) return@run fromOfficial
+        }
+        if (success.nativePackages.isNotEmpty()) {
+            val fromNative = fromNativePackages(success.nativePackages)
+            if (fromNative.isNotEmpty()) return@run fromNative
+        }
+        fromPaperSections(success.paper.sections)
     }
-    if (success.nativePackages.isNotEmpty()) {
-        val built = fromNativePackages(success.nativePackages)
-        if (built.isNotEmpty()) return built
+    val fallbackCount = built.count { FALLBACK_ENTITY_ID.matches(it.entityId) }
+    if (fallbackCount > 0) {
+        val line = "⚠️ $fallbackCount 道题无官方 entity_id，用了节内兜底 id（形如 0_0），服务器可能对不上号"
+        Log.w(TAG, line)
+        FeFileLog.line(line)
     }
-    return fromPaperSections(success.paper.sections)
+    return built
 }
 
 private fun fromOfficialPaper(paper: JSONObject): List<AutoQuestion> {
@@ -138,7 +154,7 @@ private fun fromPaperSections(
                     options = emptyList(),
                     chooseRaw = "",
                     chooseId = "",
-                    entityId = "${sIdx}_${qIdx}",
+                    entityId = section.officialEntityId,
                     subOrder = qIdx,
                     point = q.score ?: 0.0,
                 )
@@ -192,6 +208,9 @@ private fun makeQuestion(
         }
     }
     val (isOral, isChoose) = AutoCompleteScoring.classifyQuestionType(cat, typeName, options)
+    // 官方 entity_id 为空时才用节内兜底（与旧行为同格式 "节_题"）；兜底 id 服务器
+    // 对不上号，只在实在拿不到官方 id 时保留（buildAutoQuestions 会汇总记一行日志）。
+    val finalEntityId = entityId.ifBlank { "${sectionOrder}_${subOrder}" }
     return AutoQuestion(
         order = order,
         sectionOrder = sectionOrder,
@@ -201,7 +220,7 @@ private fun makeQuestion(
         category = cat,
         point = point.takeIf { it.isFinite() && it > 0 } ?: 0.0,
         options = options,
-        entityId = entityId,
+        entityId = finalEntityId,
         subOrder = subOrder,
         ttsText = ttsText,
         answers = answers,

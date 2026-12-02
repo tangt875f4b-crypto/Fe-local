@@ -31,7 +31,7 @@ internal object EtsSessionImport {
         }
     }
 
-    /** 交互式 su：cat shared_prefs/*.xml 与 files/mmkv/* 的原始字节。 */
+    /** 交互式 su：cat shared_prefs 下的 xml 与 files/mmkv 下的文件原始字节。 */
     private fun readCandidateFiles(): ByteArray? {
         val process = try {
             ProcessBuilder("su").redirectErrorStream(true).start()

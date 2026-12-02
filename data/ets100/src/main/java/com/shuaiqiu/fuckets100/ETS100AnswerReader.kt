@@ -104,7 +104,10 @@ object ETS100AnswerReader {
         val category: String,           // 类别：read_chapter 或 simple_expression_ufi
         val typeName: String,           // 题目类型名称
         val questions: List<Question>,   // 该 section 下的所有题目
-        val originalContent: String?    // 原始内容用于后续解析
+        val originalContent: String?,   // 原始内容用于后续解析
+        /** 官方实体 id：content.json 的 info.stid（缺失时回退 contents[].realId）；
+         *  自动完成 sync-v2 / report-score 的 entity_id 来源；为空时调用方用节内兜底。 */
+        val officialEntityId: String = ""
     ) {
         val title: String get() = caption
     }

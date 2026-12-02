@@ -61,7 +61,8 @@ internal suspend fun renewEts100Token(context: Context): String? {
     val imported = runCatching { EtsSessionImport.importSession() }.getOrNull()
     if (imported != null && imported.token.isNotBlank()) {
         if (imported.deviceCode.isNotBlank()) {
-            ETS100AuthManager.saveDeviceCode(context, imported.deviceCode)
+            // 机器码格式不对时 saveDeviceCode 会 require 抛错：包起来，存不上也不影响 token 复用
+            runCatching { ETS100AuthManager.saveDeviceCode(context, imported.deviceCode) }
         }
         ETS100AuthManager.updateToken(context, imported.token)
         Log.i(TAG, "已复用 e听说登录态，未重新登录")

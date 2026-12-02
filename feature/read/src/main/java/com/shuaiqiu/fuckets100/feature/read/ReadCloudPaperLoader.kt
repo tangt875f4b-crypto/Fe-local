@@ -553,7 +553,11 @@ private suspend fun parseZipContent(
                 category = structureType,
                 typeName = content.groupName,
                 questions = questions,
-                originalContent = originalContent
+                originalContent = originalContent,
+                // 官方实体 id 不走解析器：content.json 的 info.stid（缺失时回退
+                // contents[].realId）。解析器被拒时 nativePackages 为空，自动完成
+                // 只能走逐包解析，entity_id 就靠这个字段，否则只能用 0_0 式兜底。
+                officialEntityId = stid.ifBlank { content.realId },
             )
         )
         ReadCloudLog.info("   └─ 累计: sections=${allSections.size}, questions=${startIndex + questions.size}")
