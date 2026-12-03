@@ -20,10 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -42,6 +40,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.shuaiqiu.fuckets100.ETS100AuthManager
 import com.shuaiqiu.fuckets100.FeAccountManager
 import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveScaffold
+import com.shuaiqiu.fuckets100.core.designsystem.FeCapsuleOutlineButton
+import com.shuaiqiu.fuckets100.core.designsystem.FeCapsuleTonalButton
 import com.shuaiqiu.fuckets100.core.designsystem.TonalCard
 import com.shuaiqiu.fuckets100.core.designsystem.TopBarBackButton
 import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
@@ -132,9 +132,9 @@ fun CloudActivationScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        OutlinedButton(
+                        FeCapsuleOutlineButton(
                             onClick = { ETS100AuthManager.logout(context) },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text("退出登录")
                         }
@@ -145,11 +145,15 @@ fun CloudActivationScreen(
                 modifier = Modifier.fillMaxWidth(),
                 onLoggedIn = onLoginSuccess,
             )
-            FilledTonalButton(
+            FeCapsuleTonalButton(
                 onClick = { changyanLauncher.launch(createChangyanLoginIntent(context)) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("使用讯飞企业登录（网页）")
+                Text(
+                    "使用讯飞企业登录（网页）",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
             Text(
                 "学校统一发放的企业账号请用讯飞网页登录，登录成功后会自动回到这里。",

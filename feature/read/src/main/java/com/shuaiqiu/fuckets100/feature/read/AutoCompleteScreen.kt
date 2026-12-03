@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -22,7 +24,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -45,6 +46,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.shuaiqiu.fuckets100.CloudHomeworkState
 import com.shuaiqiu.fuckets100.ETS100ApiClient
 import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveScaffold
+import com.shuaiqiu.fuckets100.core.designsystem.FeBadge
+import com.shuaiqiu.fuckets100.core.designsystem.FeFilterChip
 import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -97,16 +100,16 @@ fun AutoCompleteScreen(
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                    FeFilterChip(
                         selected = state.status == CloudHomeworkState.STATUS_CURRENT,
                         onClick = { viewModel.selectStatus(CloudHomeworkState.STATUS_CURRENT, accountOnline) },
-                        label = { Text("当前作业") },
+                        label = "当前作业",
                         enabled = !state.isRunning,
                     )
-                    FilterChip(
+                    FeFilterChip(
                         selected = state.status == CloudHomeworkState.STATUS_HISTORY,
                         onClick = { viewModel.selectStatus(CloudHomeworkState.STATUS_HISTORY, accountOnline) },
-                        label = { Text("历史作业") },
+                        label = "历史作业",
                         enabled = !state.isRunning,
                     )
                 }
@@ -305,13 +308,20 @@ private fun HomeworkRow(
         ),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                homework.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    homework.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (selected) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    FeBadge(text = "已选")
+                }
+            }
             val meta = buildString {
                 if (homework.totalScore > 0) append("卷面 ${formatScore(homework.totalScore)} 分")
                 homework.point?.let {

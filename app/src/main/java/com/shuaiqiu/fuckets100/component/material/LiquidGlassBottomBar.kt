@@ -143,6 +143,8 @@ internal fun LiquidGlassBottomBar(
             },
             cornerRadius = ThumbCorner,
             contentScale = ThumbContentScale,
+            // 选中胶囊改成实心主色：白色透镜太淡，参考图里选中项是实心深蓝胶囊配白字。
+            lensFill = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(items.size, slotWidthPx) {
@@ -237,7 +239,7 @@ private fun NavRow(
                     imageVector = if (isSelected) item.selectedIcon else item.icon,
                     contentDescription = null,
                     tint = if (isSelected) {
-                        colors.onSurface
+                        colors.onPrimary
                     } else {
                         colors.onSurface.copy(alpha = 0.72f)
                     },
@@ -253,7 +255,7 @@ private fun NavRow(
                     softWrap = false,
                     overflow = TextOverflow.Visible,
                     color = if (isSelected) {
-                        colors.onSurface
+                        colors.onPrimary
                     } else {
                         colors.onSurface.copy(alpha = 0.66f)
                     },

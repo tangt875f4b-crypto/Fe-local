@@ -1,12 +1,10 @@
 package com.shuaiqiu.fuckets100.feature.shared
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,7 +15,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +37,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.shuaiqiu.fuckets100.ETS100ApiClient
 import com.shuaiqiu.fuckets100.ETS100AuthManager
+import com.shuaiqiu.fuckets100.core.designsystem.FeCapsuleButton
+import com.shuaiqiu.fuckets100.core.designsystem.FeIconTile
 import com.shuaiqiu.fuckets100.core.designsystem.TonalCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -173,13 +172,11 @@ fun EtingshuoLocalLoginCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Cloud,
+                FeIconTile(
+                    icon = Icons.Default.Cloud,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     title,
                     style = MaterialTheme.typography.titleMedium,
@@ -243,16 +240,19 @@ fun EtingshuoLocalLoginCard(
                 )
             }
 
-            Button(
+            FeCapsuleButton(
                 onClick = { if (needsSmsCode) submitVerificationCode() else submitLogin() },
                 enabled = !working,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 if (working) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
-                    Text(if (needsSmsCode) "验证并登录" else "登录 E听说账号")
+                    Text(
+                        if (needsSmsCode) "验证并登录" else "登录 E听说账号",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
 

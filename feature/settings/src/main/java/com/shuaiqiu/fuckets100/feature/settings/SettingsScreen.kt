@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveScaffold
 import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveSegmentedListItem
+import com.shuaiqiu.fuckets100.core.designsystem.FeIconTile
 import com.shuaiqiu.fuckets100.core.designsystem.SegmentedColumn
 import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
 
@@ -176,10 +177,9 @@ private fun SettingsSegmentedItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(supportingText) },
         leadingContent = {
-            Icon(
-                imageVector = icon,
+            FeIconTile(
+                icon = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
             )
         },
         trailingContent = {

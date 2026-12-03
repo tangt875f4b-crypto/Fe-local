@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
  * 2. 同一份内容的放大副本，裁在玻璃块形状里 —— 这就是「内部放大」；
  * 3. 半透明白色玻璃面 + 左上柔光 + 细白边 —— 扁平，不做折射与色散。
  *
+ * 传了 [lensFill] 时，玻璃块改成实心胶囊：第一层在挖空处铺实色，第二层
+ * 只画放大的内容（背景不再画一遍，避免盖住实色），第三层只留顶部柔光和细边。
  * 位置与（可拖动的）中心都由 [lensRect] 在绘制阶段读取。
  */
 @Composable
@@ -40,6 +42,7 @@ internal fun LiquidGlassSurface(
     cornerRadius: Dp,
     contentScale: Float,
     modifier: Modifier = Modifier,
+    lensFill: Color? = null,
     background: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -59,6 +62,12 @@ internal fun LiquidGlassSurface(
                     }
                     clipPath(lensPath(rect, radiusPx), clipOp = ClipOp.Difference) {
                         this@drawWithContent.drawContent()
+                    }
+                    // 实心胶囊：在挖空处铺上实色，放大副本随后只画内容，实色才不会被盖住。
+                    lensFill?.let { fill ->
+                        clipPath(lensPath(rect, radiusPx)) {
+                            drawRect(fill)
+                        }
                     }
                 },
         ) {
@@ -90,7 +99,8 @@ internal fun LiquidGlassSurface(
                 }
                 .clearAndSetSemantics {},
         ) {
-            background()
+            // 实心胶囊时只画放大的内容，底色已由第一层铺好，背景再画一遍会盖住它。
+            if (lensFill == null) background()
             content()
         }
 
@@ -98,7 +108,7 @@ internal fun LiquidGlassSurface(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawWithContent { drawGlassFace(lensRect(), radiusPx) },
+                .drawWithContent { drawGlassFace(lensRect(), radiusPx, lensFill) },
         )
     }
 }
@@ -109,10 +119,34 @@ private fun Rect.isUsable(): Boolean =
 private fun lensPath(rect: Rect, radiusPx: Float): Path =
     Path().apply { addRoundRect(RoundRect(rect, CornerRadius(radiusPx))) }
 
-private fun DrawScope.drawGlassFace(rect: Rect, radiusPx: Float) {
+private fun DrawScope.drawGlassFace(rect: Rect, radiusPx: Float, lensFill: Color? = null) {
     if (!rect.isUsable()) return
 
     val path = lensPath(rect, radiusPx)
+
+    // 实心胶囊：实色已由第一层铺好，这里只留顶部一丝柔光和细边。
+    if (lensFill != null) {
+        clipPath(path) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.16f),
+                    0.35f to Color.Transparent,
+                    startY = rect.top,
+                    endY = rect.bottom,
+                ),
+                topLeft = rect.topLeft,
+                size = rect.size,
+            )
+        }
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.30f),
+            topLeft = rect.topLeft,
+            size = rect.size,
+            cornerRadius = CornerRadius(radiusPx),
+            style = Stroke(width = 1.dp.toPx()),
+        )
+        return
+    }
 
     clipPath(path) {
         // 半透明玻璃面：上部略浓，底部更透，保证里面的图标清楚。
