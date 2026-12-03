@@ -367,20 +367,18 @@ internal class AutoCompleteEngine(
             "is_confirm_commit" to 1,
             "resource_id" to resourceId,
             "parent_account_id" to session.parentId,
-            // 逐题明细：服务器按 detail 逐题落账；缺了它 report-score 只回空 body，不记分。
-            // entity_id / order 与逐题 sync-v2 用的一致，score 为该题上报分（两位小数）。
-            "detail" to questionResults.map {
-                mapOf<String, Any>(
-                    "entity_id" to it.entityId,
-                    "order" to it.syncOrder,
-                    "score" to format2(it.awardedScore),
-                )
-            },
+            // 注意：不要再加 "detail" 逐题明细——2026-12-03 实测，带 detail 的
+            // report-score 直接回 9001 API_SERVICE_INNER_INVALID；不带时只回空
+            // body。逐题分由 sync-v2 落账（回读已确认 24.01/25），不在此重复。
         )
-        callWithTokenRefresh(session) { token ->
-            ETS100ApiClient.reportScore(token, reportParams)
-        }.getOrElse {
-            throw AutoCompleteException("上报成绩失败：${it.message ?: "未知错误"}")
+        // 上报失败不抛错：逐题分已由 sync-v2 落账，卡在这里会挡住后面的 submit。
+        runCatching {
+            callWithTokenRefresh(session) { token ->
+                ETS100ApiClient.reportScore(token, reportParams)
+            }.getOrThrow()
+        }.onFailure {
+            Log.w("AutoCompleteEngine", "上报成绩失败（逐题分已由 sync 落账，继续提交）: ${it.message}")
+            FeFileLog.line("上报成绩失败（继续提交）: ${it.message}")
         }
 
         // 提交作业：失败不抛错（上报成绩已先行），但必须留痕，否则作业状态
