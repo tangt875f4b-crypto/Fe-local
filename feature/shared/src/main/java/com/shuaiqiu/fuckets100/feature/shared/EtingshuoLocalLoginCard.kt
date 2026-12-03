@@ -1,6 +1,7 @@
 package com.shuaiqiu.fuckets100.feature.shared
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -246,7 +247,7 @@ fun EtingshuoLocalLoginCard(
                 onClick = { if (needsSmsCode) submitVerificationCode() else submitLogin() },
                 enabled = !working,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = MaterialTheme.shapes.full,
+                shape = CircleShape,
             ) {
                 if (working) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
