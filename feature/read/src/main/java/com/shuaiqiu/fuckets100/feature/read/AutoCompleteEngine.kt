@@ -382,7 +382,11 @@ internal class AutoCompleteEngine(
         }
 
         // 提交作业：失败不抛错（上报成绩已先行），但必须留痕，否则作业状态
-        // 翻不过去也看不出来；seq_id 同上报，与逐题同步用同一个会话 seq_id。
+        // 翻不过去也看不出来。
+        // 2026-12-03 备选（待 #7 实测日志定案）：服务器记录里 seq_id 恒为空串，
+        // checkstart 也不发会话号，随机拼的 sessionSeqId 可能让服务器找不到
+        // 本次作答而回 91002；故提交改传空串，并补上报时带的 is_confirm_commit=1
+        // 与 parent_account_id（提交此前 4 个参数里没有）。
         runCatching {
             callWithTokenRefresh(session) { token ->
                 ETS100ApiClient.submitHomework(
@@ -390,13 +394,16 @@ internal class AutoCompleteEngine(
                     mapOf(
                         "homework_id" to homeworkIdValue,
                         "resource_id" to resourceId,
-                        "seq_id" to sessionSeqId,
+                        "seq_id" to "",
                         "use_time" to finalUseTime,
+                        "is_confirm_commit" to 1,
+                        "parent_account_id" to session.parentId,
                     ),
                 )
             }.getOrThrow()
         }.onFailure {
             Log.w("AutoCompleteEngine", "提交作业失败（作业可能保持未完成）: ${it.message}")
+            FeFileLog.line("提交作业失败（作业可能保持未完成）: ${it.message}")
         }
 
         onStage(stage(7, 95, totalQuestions = questions.size))

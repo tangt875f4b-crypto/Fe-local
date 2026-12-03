@@ -251,6 +251,22 @@ object ETS100AuthManager {
     }
 
     /**
+     * 获取已选账号的姓名（登录时由 E 听说班级选择保存，未登录或未选时返回 null）。
+     */
+    fun getSelectedEcardName(context: Context): String? {
+        val prefs = getPrefs(context)
+        return prefs.getString(Keys.SELECTED_ECARD_NAME, null)
+    }
+
+    /**
+     * 获取已选账号的年级（登录时由 E 听说班级选择保存，未登录或未选时返回 null）。
+     */
+    fun getSelectedEcardGrade(context: Context): String? {
+        val prefs = getPrefs(context)
+        return prefs.getString(Keys.SELECTED_ECARD_GRADE, null)
+    }
+
+    /**
      * 获取登录手机号
      */
     fun getPhone(context: Context): String? {

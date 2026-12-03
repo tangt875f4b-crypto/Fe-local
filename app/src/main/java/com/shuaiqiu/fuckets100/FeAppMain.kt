@@ -82,6 +82,13 @@ fun FeAppMain(
         onDispose { ETS100AuthManager.removeLoginStateListener(listener) }
     }
     val accountOnline = etsLoggedIn
+    // 设置页账号卡的显示名：优先已选账号姓名，没有则用登录手机号。
+    val etsAccountLabel: String? = if (etsLoggedIn) {
+        ETS100AuthManager.getSelectedEcardName(context)
+            ?: ETS100AuthManager.getPhone(context)
+    } else {
+        null
+    }
     val navigator = rememberFeNavigator(FeRoute.Main)
     // 答题页被弹出时释放对应 Paper，避免 navigation 层直接依赖 PaperStore。
     LaunchedEffect(navigator) {
@@ -358,14 +365,13 @@ fun FeAppMain(
                             onNavigateGeneralSettings = { navigator.push(FeRoute.GeneralSettings) },
                             onNavigateThemeSettings = { navigator.push(FeRoute.ThemeSettings) },
                             onNavigateAbout = { navigator.push(FeRoute.About) },
-                            onNavigateAccount = { navigator.push(FeRoute.Account) },
-                            accountSession = feAccountState.cachedSessionOrNull,
+                            onNavigateAccount = { navigator.push(FeRoute.CloudActivation) },
+                            etsLoggedIn = etsLoggedIn,
+                            etsAccountLabel = etsAccountLabel,
                             avatar = {
                                 AccountInitialAvatar(
-                                    username = feAccountState.cachedSessionOrNull?.user?.username.orEmpty(),
+                                    username = etsAccountLabel.orEmpty(),
                                     size = 48,
-                                    avatarUrl = feAccountState.cachedSessionOrNull?.user?.avatarUrl,
-                                    userId = feAccountState.cachedSessionOrNull?.user?.id,
                                 )
                             },
                         )

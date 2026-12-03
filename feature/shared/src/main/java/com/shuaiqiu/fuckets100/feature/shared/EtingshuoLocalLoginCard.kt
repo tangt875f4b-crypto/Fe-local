@@ -246,7 +246,7 @@ fun EtingshuoLocalLoginCard(
                 onClick = { if (needsSmsCode) submitVerificationCode() else submitLogin() },
                 enabled = !working,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.full,
             ) {
                 if (working) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)

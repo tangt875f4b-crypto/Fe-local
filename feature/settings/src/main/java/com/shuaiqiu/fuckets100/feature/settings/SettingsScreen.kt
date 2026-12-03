@@ -17,7 +17,6 @@ import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveSegmentedListItem
 import com.shuaiqiu.fuckets100.core.designsystem.SegmentedColumn
 import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
 
-import com.shuaiqiu.fuckets100.FeAccountSession
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
@@ -26,7 +25,8 @@ fun SettingsScreen(
     onNavigateThemeSettings: () -> Unit,
     onNavigateAbout: () -> Unit,
     onNavigateAccount: () -> Unit,
-    accountSession: FeAccountSession?,
+    etsLoggedIn: Boolean,
+    etsAccountLabel: String?,
     avatar: @Composable () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -68,21 +68,20 @@ fun SettingsScreen(
                             leadingContent = { avatar() },
                             headlineContent = {
                                 Text(
-                                    accountSession?.user?.username ?: "Fe 账号",
+                                    if (etsLoggedIn) etsAccountLabel ?: "e听说账号" else "登录 e听说账号",
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             supportingContent = {
                                 Text(
-                                    accountSession?.user?.let { "${it.tierDisplayName} · LastStudio 已停用" }
-                                        ?: "LastStudio 已停用 · 查看账号信息",
+                                    if (etsLoggedIn) "已登录 · 点此切换/退出" else "手机号+密码或讯飞网页登录",
                                 )
                             },
                             trailingContent = {
                                 Icon(
                                     Icons.Default.ChevronRight,
-                                    contentDescription = "进入个人中心",
+                                    contentDescription = "进入 e听说登录",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },

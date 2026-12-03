@@ -20,21 +20,29 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.shuaiqiu.fuckets100.ETS100AuthManager
 import com.shuaiqiu.fuckets100.FeAccountManager
 import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveScaffold
+import com.shuaiqiu.fuckets100.core.designsystem.TonalCard
 import com.shuaiqiu.fuckets100.core.designsystem.TopBarBackButton
 import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
 import com.shuaiqiu.fuckets100.feature.shared.AccountViewModel
@@ -56,6 +64,13 @@ fun CloudActivationScreen(
 ) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // 登录态可能在本页内变化（退出登录），订阅通知以便及时刷新已登录卡片。
+    var etsLoggedIn by remember { mutableStateOf(ETS100AuthManager.isLoggedIn(context)) }
+    DisposableEffect(context) {
+        val listener: () -> Unit = { etsLoggedIn = ETS100AuthManager.isLoggedIn(context) }
+        ETS100AuthManager.addLoginStateListener(listener)
+        onDispose { ETS100AuthManager.removeLoginStateListener(listener) }
+    }
     val changyanLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -99,13 +114,40 @@ fun CloudActivationScreen(
             LastStudioUnavailableCard(
                 detail = "LastStudio 登录与绑定入口已关闭，云端模式只使用 E 听说账号。",
             )
+            if (etsLoggedIn) {
+                val accountLabel = ETS100AuthManager.getSelectedEcardName(context)
+                    ?: ETS100AuthManager.getPhone(context)
+                TonalCard(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            "已登录：${accountLabel ?: "e听说账号"}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "切换账号请直接在下方重新登录；退出后需要重新登录才能读取云端作业。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(
+                            onClick = { ETS100AuthManager.logout(context) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                        ) {
+                            Text("退出登录")
+                        }
+                    }
+                }
+            }
             EtingshuoLocalLoginCard(
                 modifier = Modifier.fillMaxWidth(),
                 onLoggedIn = onLoginSuccess,
             )
-            TextButton(
+            FilledTonalButton(
                 onClick = { changyanLauncher.launch(createChangyanLoginIntent(context)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
             ) {
                 Text("使用讯飞企业登录（网页）")
             }
