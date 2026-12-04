@@ -383,16 +383,16 @@ internal class AutoCompleteEngine(
 
         // 提交作业：失败不抛错（上报成绩已先行），但必须留痕，否则作业状态
         // 翻不过去也看不出来。
-        // 2026-12-03 备选（待 #7 实测日志定案）：服务器记录里 seq_id 恒为空串，
-        // checkstart 也不发会话号，随机拼的 sessionSeqId 可能让服务器找不到
-        // 本次作答而回 91002；故提交改传空串，并补上报时带的 is_confirm_commit=1
-        // 与 parent_account_id（提交此前 4 个参数里没有）。
+        // 2026-12-03：seq_id 空串 + is_confirm_commit + parent_account_id 三招
+        // 都试过仍 91002；缺的是 set_id——注释自认官方提交链路参数，同步
+        // 已带它且认账，提交此前一直没传。
         runCatching {
             callWithTokenRefresh(session) { token ->
                 ETS100ApiClient.submitHomework(
                     token,
                     mapOf(
                         "homework_id" to homeworkIdValue,
+                        "set_id" to actualSetId,
                         "resource_id" to resourceId,
                         "seq_id" to "",
                         "use_time" to finalUseTime,

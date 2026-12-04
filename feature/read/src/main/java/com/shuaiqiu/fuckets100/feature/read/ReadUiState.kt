@@ -24,6 +24,8 @@ data class ReadUiState(
     val cloudBaseUrl: String = ETS100ApiClient.Config.CDN_BASE_URL,
     val downloadedPapers: Map<String, List<ETS100AnswerReader.Paper>> = emptyMap(),
     val downloadedHomeworkNames: Set<String> = emptySet(),
+    /** 本地跑题历史（最新在前）：列表行与详情页的分支进度用，不参与分数显示。 */
+    val autoCompleteHistory: List<AutoRunResult> = emptyList(),
     val cloudDownloadingHomeworks: Set<String> = emptySet(),
     val cloudDownloadProgress: Map<String, CloudHomeworkState.DownloadProgress> = emptyMap(),
     val failedCloudHomeworks: Set<String> = emptySet(),

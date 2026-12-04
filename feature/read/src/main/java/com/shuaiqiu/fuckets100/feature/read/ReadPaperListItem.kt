@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextAlign
 import com.shuaiqiu.fuckets100.CloudHomeworkState
+import com.shuaiqiu.fuckets100.ETS100ApiClient
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -129,7 +130,11 @@ internal fun PaperListItem(
     isClickEnabled: Boolean = true,
     downloadProgress: CloudHomeworkState.DownloadProgress? = null,
     isCloudMode: Boolean = false,
-    onExportSource: (() -> Unit)? = null
+    onExportSource: (() -> Unit)? = null,
+    /** 云端模式：一包的列表接口数据（回读分、分支数） */
+    homeworkInfo: ETS100ApiClient.HomeworkInfo? = null,
+    /** 云端模式：一包的整体进度（已下载时含分支进度，未下载时只有分支总数） */
+    packageProgress: PackageProgress? = null,
 ) {
     val localPreviewText = remember(paper) { paper.firstQuestionPreviewText() }
     var showMenu by remember { mutableStateOf(false) }
@@ -318,6 +323,43 @@ internal fun PaperListItem(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            // 云端模式一包一行：回读分（服务器列表接口的 point /
+                            // total_score，与 info 回读同口径）与整体进度。
+                            // 未下载时没有分支实体 id，只显示分支总数与回读分。
+                            if (isCloudMode && homeworkInfo != null) {
+                                homeworkInfo.point?.let { point ->
+                                    val total = homeworkInfo.totalScore.takeIf { it > 0 }
+                                    val scoreText = if (total != null) {
+                                        "已得 ${formatScoreText(point)} / ${formatScoreText(total)} 分"
+                                    } else {
+                                        "已得 ${formatScoreText(point)} 分"
+                                    }
+                                    Text(
+                                        text = scoreText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                packageProgress?.let { progress ->
+                                    val progressText = if (progress.branches.isEmpty()) {
+                                        if (progress.branchCount > 0) "共 ${progress.branchCount} 支" else null
+                                    } else {
+                                        "已做 ${progress.doneBranchCount}/${progress.branchCount} 支" +
+                                            if (progress.totalItems > 0) {
+                                                " · ${progress.doneItems}/${progress.totalItems} 项"
+                                            } else {
+                                                ""
+                                            }
+                                    }
+                                    progressText?.let {
+                                        Text(
+                                            text = it,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                             if (isCloudMode) {
                                 Text(
                                     text = if (isDownloaded) "点击查看答案" else "点击下载并解析",

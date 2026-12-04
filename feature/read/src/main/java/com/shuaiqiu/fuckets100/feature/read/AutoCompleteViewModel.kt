@@ -60,7 +60,7 @@ class AutoCompleteViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val history = withContext(Dispatchers.IO) { loadHistory() }
+            val history = withContext(Dispatchers.IO) { loadAutoCompleteHistory(context) }
             _uiState.update { it.copy(history = history) }
         }
     }
@@ -198,19 +198,10 @@ class AutoCompleteViewModel @Inject constructor(
     // ==================== 历史记录 ====================
 
     private suspend fun appendHistory(result: AutoRunResult) {
-        val next = (listOf(result) + _uiState.value.history).take(HISTORY_LIMIT)
+        val next = (listOf(result) + _uiState.value.history).take(AUTO_COMPLETE_HISTORY_LIMIT)
         _uiState.update { it.copy(history = next) }
         withContext(Dispatchers.IO) { saveHistory(next) }
     }
-
-    private fun loadHistory(): List<AutoRunResult> = runCatching {
-        val file = historyFile()
-        if (!file.exists()) return@runCatching emptyList()
-        val array = JSONArray(file.readText(Charsets.UTF_8))
-        (0 until array.length()).mapNotNull { index ->
-            array.optJSONObject(index)?.let(::parseResult)
-        }
-    }.getOrDefault(emptyList())
 
     private fun saveHistory(history: List<AutoRunResult>) {
         runCatching {
@@ -218,7 +209,7 @@ class AutoCompleteViewModel @Inject constructor(
         }
     }
 
-    private fun historyFile(): File = File(context.filesDir, HISTORY_FILE_NAME)
+    private fun historyFile(): File = File(context.filesDir, AUTO_COMPLETE_HISTORY_FILE_NAME)
 
     private fun List<AutoRunResult>.toJsonArray(): JSONArray {
         val array = JSONArray()
@@ -232,6 +223,10 @@ class AutoCompleteViewModel @Inject constructor(
                         .put("text", question.text)
                         .put("awardedScore", question.awardedScore)
                         .put("maxScore", question.maxScore)
+                        // 分支进度用：按 entity_id 把逐题结果挂回试卷 section；
+                        // 老文件没有这两个字段，读时默认为空串 / 0。
+                        .put("entityId", question.entityId)
+                        .put("syncOrder", question.syncOrder)
                 )
             }
             array.put(
@@ -253,52 +248,5 @@ class AutoCompleteViewModel @Inject constructor(
         return array
     }
 
-    private fun parseResult(json: JSONObject): AutoRunResult {
-        val questions = mutableListOf<AutoQuestionResult>()
-        json.optJSONArray("questions")?.let { array ->
-            for (index in 0 until array.length()) {
-                array.optJSONObject(index)?.let { question ->
-                    questions.add(
-                        AutoQuestionResult(
-                            order = question.optInt("order", index + 1),
-                            typeName = question.optString("typeName"),
-                            text = question.optString("text"),
-                            awardedScore = question.optDouble("awardedScore", 0.0),
-                            maxScore = question.optDouble("maxScore", 0.0),
-                        )
-                    )
-                }
-            }
-        }
-        return AutoRunResult(
-            homeworkId = json.optString("homeworkId"),
-            homeworkName = json.optString("homeworkName"),
-            score = json.optDouble("score", 0.0),
-            maxScore = json.optDouble("maxScore", 0.0),
-            scoreRate = json.optDouble("scoreRate", 0.0),
-            targetTotal = json.optDouble("targetTotal", 0.0),
-            useTime = json.optInt("useTime", 0),
-            officialPoint = json.optionalDouble("officialPoint"),
-            officialUseTime = json.optionalInt("officialUseTime"),
-            officialSubmitTime = json.optString("officialSubmitTime").ifBlank { null },
-            completedAt = json.optString("completedAt"),
-            questionResults = questions,
-        )
-    }
-
-    private fun JSONObject.optionalDouble(key: String): Double? {
-        if (!has(key) || isNull(key)) return null
-        val value = optDouble(key, Double.NaN)
-        return value.takeIf { it.isFinite() }
-    }
-
-    private fun JSONObject.optionalInt(key: String): Int? {
-        if (!has(key) || isNull(key)) return null
-        return optInt(key, -1).takeIf { it >= 0 }
-    }
-
-    private companion object {
-        const val HISTORY_FILE_NAME = "auto_complete_history.json"
-        const val HISTORY_LIMIT = 30
-    }
+    // 历史文件名与上限见 AutoCompleteHistoryStore（Read 页分支进度共用同一份文件）。
 }

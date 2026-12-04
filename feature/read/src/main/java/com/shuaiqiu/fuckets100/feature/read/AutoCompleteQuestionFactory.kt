@@ -35,7 +35,79 @@ internal fun buildAutoQuestions(success: CloudPaperResult.Success): List<AutoQue
         Log.w(TAG, line)
         FeFileLog.line(line)
     }
-    return built
+    // 朗读整篇按句展开：解析器只给整篇 1 道题（1 个 stid），服务器却按句计
+    // complete；不展开就永远只同步 1 句。句子的原文取自已解析试卷 section
+    // 第一题的 originalText（content.json 的 info.value），官方合并后的
+    // 试卷没有该字段时退回用题面文本，能拆出 2 句以上才展开。
+    // 按 sectionCaption（即 contents 的 groupName）取原文，不按下标取：
+    // 听后选择分包合并会改变 section 下标，按下标取可能拿到别支的课文。
+    val passageTexts = success.paper.sections.mapNotNull { section ->
+        section.questions.firstOrNull()?.originalText
+            ?.takeIf { it.isNotBlank() }
+            ?.let { section.caption to it }
+    }.toMap()
+    val expanded = expandReadingPassages(built, passageTexts)
+    if (expanded.size != built.size) {
+        FeFileLog.line("📖 朗读整篇按句展开：${built.size} 道题 -> ${expanded.size} 道题（逐句同步）")
+    }
+    return expanded
+}
+
+/**
+ * 朗读类整篇题按句展开。
+ *
+ * 只拆“模仿朗读 / 短文复述”这类整篇 1 道题的题型（见 isReadingPassage）；
+ * 每句复用整篇的 entity_id、节内 order 按句号 1..N 排，与官方客户端逐句
+ * 跟读的记账口径一致。满分按句均分、尾句补差，总和不变；拆不出 2 句以上
+ * 时原样返回，不改行为。同步 / 上报 / 提交逻辑本身一字未动。
+ */
+private fun expandReadingPassages(
+    questions: List<AutoQuestion>,
+    passageTextBySection: Map<String, String>,
+): List<AutoQuestion> {
+    val expanded = mutableListOf<AutoQuestion>()
+    for (question in questions) {
+        if (!isReadingPassage(question.category, question.typeName)) {
+            expanded.add(question)
+            continue
+        }
+        val sentences = readingSentencesOf(question, passageTextBySection)
+        if (sentences.size < 2) {
+            expanded.add(question)
+            continue
+        }
+        val each = round2(question.point / sentences.size)
+        val points = MutableList(sentences.size) { each }
+        val diff = round2(question.point - points.sum())
+        if (diff != 0.0) points[sentences.lastIndex] = round2(points.last() + diff)
+        sentences.forEachIndexed { sentenceIndex, sentence ->
+            expanded.add(
+                question.copy(
+                    questionText = sentence,
+                    ttsText = sentence,
+                    answers = listOf(sentence),
+                    point = points[sentenceIndex],
+                    subOrder = sentenceIndex,
+                )
+            )
+        }
+    }
+    if (expanded.size == questions.size) return questions
+    return expanded.mapIndexed { index, question -> question.copy(order = index + 1) }
+}
+
+/** 取一道朗读题的句子：优先 section 的 info.value 原文，其次多条答案，最后题面文本。 */
+private fun readingSentencesOf(
+    question: AutoQuestion,
+    passageTextBySection: Map<String, String>,
+): List<String> {
+    val passage = passageTextBySection[question.sectionCaption]?.takeIf { it.isNotBlank() }
+    if (passage != null) return splitSentences(passage)
+    val multiAnswers = question.answers.map { it.trim() }.filter { it.isNotEmpty() }
+    if (multiAnswers.size > 1) return multiAnswers
+    val text = question.ttsText.takeIf { it.isNotBlank() && it != "模仿朗读原文" }
+        ?: return emptyList()
+    return splitSentences(text)
 }
 
 private fun fromOfficialPaper(paper: JSONObject): List<AutoQuestion> {

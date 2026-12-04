@@ -9,14 +9,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 import com.shuaiqiu.fuckets100.FeAccountFeatures
 import com.shuaiqiu.fuckets100.FeAccountManager
+import com.shuaiqiu.fuckets100.PaperSource
 import com.shuaiqiu.fuckets100.PaperStore
 @Composable
 fun AnswerScreen(
@@ -38,8 +43,19 @@ fun AnswerScreen(
         return
     }
 
+    // 云端作业详情：分支进度按本地跑题记录算（与列表行同一份历史）。
+    // 本地试卷没有云端作业身份，不显示分支进度。
+    val history by produceState(initialValue = emptyList<AutoRunResult>(), paperKey) {
+        value = withContext(Dispatchers.IO) { loadAutoCompleteHistory(context) }
+    }
+    val branchProgress = remember(paper, history) {
+        val cloudSource = paper.source as? PaperSource.Cloud ?: return@remember emptyList()
+        branchProgressOfPaper(paper, latestRunFor(cloudSource.homeworkIdentity, paper.title, history))
+    }
+
     PaperDetailScreen(
         paper = paper,
+        branchProgress = branchProgress,
         onBack = onBack,
         categoryColors = answerCategoryColors(),
         onCopyText = {

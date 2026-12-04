@@ -43,6 +43,7 @@ internal fun ReadCloudContent(
     selectedCloudHomeworkLabel: String,
     downloadedHomeworkNames: Set<String>,
     downloadedPaperMap: Map<String, List<ETS100AnswerReader.Paper>>,
+    autoCompleteHistory: List<AutoRunResult> = emptyList(),
     cloudDownloadingHomeworks: Set<String>,
     failedCloudHomeworks: Set<String>,
     cloudDownloadProgress: Map<String, CloudHomeworkState.DownloadProgress>,
@@ -56,8 +57,17 @@ internal fun ReadCloudContent(
                 ) { showDetail ->
                     if (showDetail && selectedPaper != null) {
                         val paper = selectedPaper!!
+                        val detailBranches = remember(paper, autoCompleteHistory) {
+                            val cloudSource = paper.source as? PaperSource.Cloud
+                                ?: return@remember emptyList()
+                            branchProgressOfPaper(
+                                paper,
+                                latestRunFor(cloudSource.homeworkIdentity, paper.title, autoCompleteHistory),
+                            )
+                        }
                         PaperDetailScreen(
                             paper = paper,
+                            branchProgress = detailBranches,
                             onBack = onCloseDetail,
                             categoryColors = categoryColors,
                             compactAnswerDisplay = compactAnswerDisplay,
@@ -130,10 +140,17 @@ internal fun ReadCloudContent(
                                     ?: cloudDownloadProgress[historyKey]
                                     ?: cloudDownloadProgress.entries.firstOrNull { it.key.endsWith(":$targetIdentity") }?.value
                                 val displayPaper = downloadedPaper ?: createCloudHomeworkPlaceholder(homeworkInfo)
+                                // 一包一行：整体进度（分支完成数 / 应做项数）与服务器回读分。
+                                // 未下载时没有分支实体 id，只能显示分支总数与回读分。
+                                val packageProgress = remember(homeworkInfo, downloadedPaper, autoCompleteHistory) {
+                                    packageProgress(homeworkInfo, downloadedPaper, autoCompleteHistory)
+                                }
 
                                 PaperListItem(
                                     paper = displayPaper,
                                     paperIndex = paperIndex,
+                                    homeworkInfo = homeworkInfo,
+                                    packageProgress = packageProgress,
                                     onClick = {
                                         if (downloadedPaper != null) {
                                             // 宝贝已下载，点击查看详情喵~

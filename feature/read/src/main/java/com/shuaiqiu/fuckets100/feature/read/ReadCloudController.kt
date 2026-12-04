@@ -35,6 +35,19 @@ internal class ReadCloudController(
 
     // ==================== 云端模式 ====================
 
+    /**
+     * 刷新本地跑题历史（列表行与详情页的分支进度用）。
+     *
+     * 只读一个小 JSON 文件；跑题发生在自动完成页，回来切到云端页或重新拉
+     * 列表时顺手刷新一次即可，不用监听文件变化。
+     */
+    fun refreshAutoCompleteHistory() {
+        scope.launch {
+            val history = withContext(Dispatchers.IO) { loadAutoCompleteHistory(context) }
+            uiStateFlow.update { it.copy(autoCompleteHistory = history) }
+        }
+    }
+
     fun selectCloudCategory(category: String) {
         val state = uiStateFlow.value
         if (category == state.selectedCloudCategory) return
@@ -62,6 +75,7 @@ internal class ReadCloudController(
     fun restoreCloudSnapshotIfNeeded() {
         if (cloudSnapshotRestored) return
         cloudSnapshotRestored = true
+        refreshAutoCompleteHistory()
         val snapshot = ReadPageStateStore.loadCloud(context) ?: return
         if (CloudHomeworkState.homeworkListsByStatus.isNotEmpty() ||
             CloudHomeworkState.downloadedPapers.isNotEmpty()
@@ -188,6 +202,7 @@ internal class ReadCloudController(
                     )
                 }
                 saveCloudReadState()
+                refreshAutoCompleteHistory()
             }
 
             is CloudHomeworkListResult.ChangyanExpired -> {

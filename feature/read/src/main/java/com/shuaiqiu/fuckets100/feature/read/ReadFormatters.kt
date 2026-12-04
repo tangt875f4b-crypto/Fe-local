@@ -10,3 +10,13 @@ internal fun formatFileSize(size: Long): String {
         else -> "${size / (1024 * 1024)} MB"
     }
 }
+
+/** 分数格式化：整数不带小数位，其余保留两位（与自动完成页的显示一致）。 */
+internal fun formatScoreText(value: Double): String {
+    val rounded = kotlin.math.roundToInt(value).toDouble()
+    return if (kotlin.math.abs(value - rounded) < 0.0001) {
+        rounded.toLong().toString()
+    } else {
+        String.format(java.util.Locale.US, "%.2f", value)
+    }
+}

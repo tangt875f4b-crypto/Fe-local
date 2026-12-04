@@ -115,6 +115,8 @@ fun PaperDetailScreen(
     categoryColors: Map<String, Color>,
     compactAnswerDisplay: Boolean = SettingsManager.getCompactAnswerDisplay(),
     onCopyText: () -> Unit = {},
+    /** 云端模式：本包每分支的进度（本地跑题记录）；本地试卷为 null，不显示。 */
+    branchProgress: List<BranchProgress>? = null,
     accountManager: FeAccountManager = hiltViewModel<ReadViewModel>().accountManager,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -217,6 +219,12 @@ fun PaperDetailScreen(
         ) {
             item(key = "paper_metadata") {
                 PaperMetadataCard(paper)
+            }
+
+            if (!branchProgress.isNullOrEmpty()) {
+                item(key = "branch_progress") {
+                    BranchProgressCard(branchProgress)
+                }
             }
 
             if (paper.sections.none { it.questions.isNotEmpty() }) {

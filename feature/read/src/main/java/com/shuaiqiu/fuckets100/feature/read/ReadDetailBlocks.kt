@@ -41,6 +41,93 @@ import com.shuaiqiu.fuckets100.core.designsystem.TonalCard
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.text.style.TextOverflow
+import com.shuaiqiu.fuckets100.core.designsystem.FeBadge
+
+/**
+ * 分支进度卡片（云端作业详情页）。
+ *
+ * 每分支一行：分支名 + 完成状态 + 已同步项数（朗读按句、其余按题）+ 得分。
+ * 口径：本地跑题记录（服务器只给包级分）；未跑过的分支显示“未做”。
+ */
+@Composable
+internal fun BranchProgressCard(branches: List<BranchProgress>) {
+    TonalCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surfaceBright
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "分支进度",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "按本地跑题记录统计；服务器只给包级分，分支进度以本地同步记录为准",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            branches.forEachIndexed { index, branch ->
+                if (index > 0) {
+                    FeThinDivider()
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = branch.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        when {
+                            branch.isDone -> FeBadge(text = "已完成")
+                            branch.doneItems > 0 -> FeBadge(
+                                text = "已做 ${branch.doneItems}/${branch.totalItems}",
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            else -> FeBadge(
+                                text = "未做",
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    val unit = if (branch.countedBySentence) "句" else "题"
+                    val countText = "已同步 ${branch.doneItems}/${branch.totalItems} $unit"
+                    val scoreText = when {
+                        branch.maxScore > 0 ->
+                            " · 得分 ${formatScoreText(branch.awardedScore)} / ${formatScoreText(branch.maxScore)} 分"
+                        branch.awardedScore > 0 ->
+                            " · 得分 ${formatScoreText(branch.awardedScore)} 分"
+                        else -> ""
+                    }
+                    Text(
+                        text = countText + scoreText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (branch.totalItems > 0) {
+                        LinearProgressIndicator(
+                            progress = { (branch.doneItems.toFloat() / branch.totalItems).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun MergedQuestionBlock(
     groupKey: String,

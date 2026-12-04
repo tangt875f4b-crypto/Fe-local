@@ -94,6 +94,7 @@ class ReadViewModel @Inject constructor(
 
         if (mode == ActivationMode.CLOUD) {
             clearStaleCloudLoginError()
+            refreshAutoCompleteHistory()
             log("☁️ 云端模式，等待用户点击读取按钮加载作业列表")
             _uiState.update { it.copy(isLoading = false, isParsingLocalAnswers = false) }
             return
@@ -253,6 +254,9 @@ class ReadViewModel @Inject constructor(
     fun selectCloudHomeworkStatus(status: String) = cloudController.selectCloudHomeworkStatus(status)
 
     fun restoreCloudSnapshotIfNeeded() = cloudController.restoreCloudSnapshotIfNeeded()
+
+    /** 刷新本地跑题历史（切回云端页时顺手刷新，分支进度跟着最新一次跑题走）。 */
+    fun refreshAutoCompleteHistory() = cloudController.refreshAutoCompleteHistory()
 
     fun updateCloudDownloadProgress(
         cacheKey: String,

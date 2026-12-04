@@ -132,7 +132,6 @@ fun ReadScreen(
     val isLoadingCloudHomework = uiState.isLoadingCloudHomework
     val cloudHomeworkError = uiState.cloudHomeworkError
     val downloadedPaperMap = uiState.downloadedPapers
-    val downloadedHomeworkNames = uiState.downloadedHomeworkNames
     val cloudDownloadingHomeworks = uiState.cloudDownloadingHomeworks
     val cloudDownloadProgress = uiState.cloudDownloadProgress
     val failedCloudHomeworks = uiState.failedCloudHomeworks
@@ -416,8 +415,9 @@ fun ReadScreen(
                         homeworkList = homeworkList,
                         isCurrentCategoryLoaded = isCurrentCategoryLoaded,
                         selectedCloudHomeworkLabel = selectedCloudHomeworkLabel,
-                        downloadedHomeworkNames = downloadedHomeworkNames,
+                        downloadedHomeworkNames = uiState.downloadedHomeworkNames,
                         downloadedPaperMap = downloadedPaperMap,
+                        autoCompleteHistory = uiState.autoCompleteHistory,
                         cloudDownloadingHomeworks = cloudDownloadingHomeworks,
                         failedCloudHomeworks = failedCloudHomeworks,
                         cloudDownloadProgress = cloudDownloadProgress,

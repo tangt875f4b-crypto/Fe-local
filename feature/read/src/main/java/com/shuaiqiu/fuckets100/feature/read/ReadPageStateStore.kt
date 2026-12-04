@@ -246,6 +246,7 @@ object ReadPageStateStore {
                     .put("typeName", section.typeName)
                     .put("questions", section.questions.toQuestionJsonArray())
                     .put("originalContent", section.originalContent)
+                    .put("officialEntityId", section.officialEntityId)
             )
         }
         return array
@@ -260,7 +261,8 @@ object ReadPageStateStore {
                     category = json.optString("category"),
                     typeName = json.optString("typeName"),
                     questions = parseQuestions(json.optJSONArray("questions")),
-                    originalContent = json.optNullableString("originalContent")
+                    originalContent = json.optNullableString("originalContent"),
+                    officialEntityId = json.optString("officialEntityId", "")
                 )
             }
         }
@@ -395,6 +397,7 @@ object ReadPageStateStore {
                     .put("setType", homework.setType)
                     .put("pk", homework.pk)
                     .put("resourceId", homework.resourceId)
+                    .put("setId", homework.setId)
                     .put("totalScore", homework.totalScore)
                     .put("point", homework.point ?: JSONObject.NULL)
                     .put("useTime", homework.useTime)
@@ -412,6 +415,7 @@ object ReadPageStateStore {
                 JSONObject()
                     .put("groupName", content.groupName)
                     .put("url", content.url)
+                    .put("realId", content.realId)
             )
         }
         return array
@@ -439,6 +443,7 @@ object ReadPageStateStore {
                     setType = json.optInt("setType", 0),
                     pk = json.optInt("pk", 0),
                     resourceId = json.optString("resourceId", ""),
+                    setId = json.optString("setId", ""),
                     totalScore = json.optDouble("totalScore", 0.0),
                     point = if (json.has("point") && !json.isNull("point")) json.optDouble("point", 0.0) else null,
                     useTime = json.optInt("useTime", 0),
@@ -454,7 +459,8 @@ object ReadPageStateStore {
             array.optJSONObject(index)?.let { json ->
                 ETS100ApiClient.HomeworkContent(
                     groupName = json.optString("groupName"),
-                    url = json.optString("url")
+                    url = json.optString("url"),
+                    realId = json.optString("realId", "")
                 )
             }
         }
