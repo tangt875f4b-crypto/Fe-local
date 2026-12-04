@@ -310,7 +310,7 @@ fun FeAppMain(
             onPredictiveBackChanged = { predictiveBackAnimation = it },
             onPredictiveBackExitDirectionChanged = { predictiveBackExitDirection = it },
             selectedRootPage = mainPagerState.selectedPage,
-            rootPageOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+            pageOffsetProvider = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
             mainContent = {
                 BackHandler(pagerState.currentPage != 0) {
                     mainPagerState.handlePageChange(0)

@@ -1,12 +1,5 @@
 package com.shuaiqiu.fuckets100.component.material
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -18,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,25 +24,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.shuaiqiu.fuckets100.core.designsystem.FeNavy
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** 底栏的单个条目。 */
@@ -63,14 +55,23 @@ internal data class LiquidNavItem(
 private val BarHeight = 64.dp
 private val BarCorner = 32.dp
 private val SelectedPillHeight = 46.dp
+private val PillHorizontalPadding = 18.dp
+private val PillIconSize = 22.dp
+private val PillIconGap = 8.dp
+private val PillLabelSize = 14.sp
 
 /**
- * 悬浮胶囊底栏，对标参考视频（SukiSU Nova 首页底栏）。
+ * 悬浮胶囊底栏，对标参考视频（SukiSU Nova 首页底栏）逐帧看到的做法。
  *
- * 一枚藏青实心胶囊在四个页签之间横向滑动，位置跟着 HorizontalPager 的
- * 连续页码走：点按是翻页动画带着它滑，手指横滑页面时它跟着手指走；
- * 胶囊滑到哪个页签就显示那个页签的白图标加白字，滑过中点时内容淡入淡出换掉。
- * 未选项只有灰色图标，不带文字。没有透镜、没有放大。
+ * 一枚藏青实心胶囊跟着 HorizontalPager 的连续页码走：点按切页时翻页动画
+ * 带着它滑，手指横滑页面时它跟着手指走。滑的过程中胶囊的中心和宽度都
+ * 按同一进度在相邻两个页签之间插值（宽了就拉长、窄了就收短，文字来不
+ * 及换时会被胶囊圆角裁掉半个字，跟视频里一模一样）；滑过中点那一刻内容
+ * 直接换成新页签，不淡入淡出。
+ *
+ * 位置和宽度是每帧纯算术 + graphicsLayer 平移，不经过布局动画、不经过
+ * 内容淡入淡出，所以不掉帧。页码由调用方以 lambda 传入，底栏自己在
+ * 组合时读它，只让底栏这一小块跟着翻页重组，不牵连整页。
  */
 @Composable
 internal fun LiquidGlassBottomBar(
@@ -78,14 +79,29 @@ internal fun LiquidGlassBottomBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    pageOffset: Float = selectedIndex.toFloat(),
+    pageOffsetProvider: () -> Float = { selectedIndex.toFloat() },
 ) {
     if (items.isEmpty()) return
 
-    val clampedOffset = pageOffset.coerceIn(0f, items.lastIndex.toFloat())
-    val nearestIndex = clampedOffset.roundToInt().coerceIn(0, items.lastIndex)
+    // 只在这里读翻页状态：重组范围收在底栏内部，不牵连整页。
+    val pageOffset = pageOffsetProvider().coerceIn(0f, items.lastIndex.toFloat())
+    val nearestIndex = pageOffset.roundToInt().coerceIn(0, items.lastIndex)
     val density = LocalDensity.current
-    var pillWidthPx by remember { mutableIntStateOf(with(density) { 96.dp.roundToPx() }) }
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = TextStyle(fontSize = PillLabelSize, fontWeight = FontWeight.SemiBold)
+
+    // 每格胶囊的目标宽度：图标 + 间隔 + 文字实测宽 + 两侧内边距，量一次够用。
+    val pillWidthsPx = remember(items, textMeasurer) {
+        items.map { item ->
+            val textWidth = textMeasurer.measure(text = item.label, style = labelStyle).size.width
+            with(density) {
+                PillHorizontalPadding.roundToPx() * 2 +
+                    PillIconSize.roundToPx() +
+                    PillIconGap.roundToPx() +
+                    textWidth
+            }
+        }
+    }
 
     Surface(
         modifier = modifier
@@ -138,47 +154,49 @@ internal fun LiquidGlassBottomBar(
                 }
             }
 
-            // 滑动的胶囊：中心对准连续页码的位置，内容是离得最近的页签。
-            val pillCenterXPx = (clampedOffset + 0.5f) * slotWidthPx
+            // 滑动的胶囊：中心与宽度都按页码进度在相邻两格之间插值。
+            val leftIndex = floor(pageOffset).toInt().coerceIn(0, items.lastIndex)
+            val rightIndex = (leftIndex + 1).coerceAtMost(items.lastIndex)
+            val fraction = (pageOffset - leftIndex).coerceIn(0f, 1f)
+            val pillCenterXPx = lerp(
+                (leftIndex + 0.5f) * slotWidthPx,
+                (rightIndex + 0.5f) * slotWidthPx,
+                fraction,
+            )
+            val pillWidthPx = lerp(
+                pillWidthsPx[leftIndex].toFloat(),
+                pillWidthsPx[rightIndex].toFloat(),
+                fraction,
+            )
             Surface(
                 shape = CircleShape,
                 color = FeNavy,
                 contentColor = Color.White,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .offset { IntOffset((pillCenterXPx - pillWidthPx / 2f).roundToInt(), 0) }
-                    .onSizeChanged { pillWidthPx = it.width }
-                    .animateContentSize(
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 1000f),
-                    ),
-            ) {
-                AnimatedContent(
-                    targetState = nearestIndex,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(150)) togetherWith
-                            fadeOut(animationSpec = tween(150))
+                    .width(with(density) { pillWidthPx.toDp() })
+                    .graphicsLayer {
+                        translationX = pillCenterXPx - pillWidthPx / 2f
                     },
-                    label = "nav-pill-content",
-                ) { index ->
-                    Row(
-                        modifier = Modifier
-                            .height(SelectedPillHeight)
-                            .padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = items[index].selectedIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = items[index].label,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                    }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(SelectedPillHeight)
+                        .padding(horizontal = PillHorizontalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = items[nearestIndex].selectedIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(PillIconSize),
+                    )
+                    Spacer(Modifier.width(PillIconGap))
+                    Text(
+                        text = items[nearestIndex].label,
+                        fontSize = PillLabelSize,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
                 }
             }
         }
