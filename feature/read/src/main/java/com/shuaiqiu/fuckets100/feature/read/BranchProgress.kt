@@ -45,7 +45,7 @@ internal fun splitSentences(text: String): List<String> {
 }
 
 /** 一个分支（section）的进度。 */
-internal data class BranchProgress(
+data class BranchProgress(
     /** 分支名：section.caption（未合并时是 contents 的 groupName，合并后是官方大题名） */
     val name: String,
     /** 官方实体 id（无则为空串，此时按题号匹配历史） */
