@@ -1,12 +1,16 @@
 package com.shuaiqiu.fuckets100.component.material
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,75 +22,55 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import com.shuaiqiu.fuckets100.component.material.liquidglass.LiquidGlassSurface
+import com.shuaiqiu.fuckets100.core.designsystem.FeNavy
+import kotlin.math.roundToInt
 
-/** 液态玻璃导航栏的单个条目。 */
+/** 底栏的单个条目。 */
 internal data class LiquidNavItem(
     val label: String,
     val icon: ImageVector,
     val selectedIcon: ImageVector,
 )
 
-private val BarHeight = 58.dp
-private val BarCorner = 29.dp
-
-/** 胶囊上下留出的空间，给阴影用。 */
-private val OverlayPadding = 10.dp
-
-/** 玻璃块刚好盖住图标与文字，比胶囊矮一圈，宽度拉到 72dp。 */
-private val ThumbWidth = 72.dp
-private val ThumbHeight = 46.dp
-private val ThumbCorner = 23.dp
-private val ThumbCenterY = 42.dp
-
-/** 块内内容的放大倍数：图标与文字整体被放大，保持扁平不变形。 */
-private const val ThumbContentScale = 1.12f
-
-private val NavGlyph = 21.dp
-private val NavIconOffset = (-6).dp
-private val NavLabelSize = 11.sp
+private val BarHeight = 64.dp
+private val BarCorner = 32.dp
+private val SelectedPillHeight = 46.dp
 
 /**
- * 扁平的液态玻璃底栏。
+ * 悬浮胶囊底栏，对标参考视频（SukiSU Nova 首页底栏）。
  *
- * 选中位置是一枚半透明白色高光，夹在磨砂胶囊与页签之间，图标保持清晰；
- * 长按底栏可左右拖动高光，松手吸附到最近的页签。
+ * 一枚藏青实心胶囊在四个页签之间横向滑动，位置跟着 HorizontalPager 的
+ * 连续页码走：点按是翻页动画带着它滑，手指横滑页面时它跟着手指走；
+ * 胶囊滑到哪个页签就显示那个页签的白图标加白字，滑过中点时内容淡入淡出换掉。
+ * 未选项只有灰色图标，不带文字。没有透镜、没有放大。
  */
 @Composable
 internal fun LiquidGlassBottomBar(
@@ -94,224 +78,109 @@ internal fun LiquidGlassBottomBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    pageOffset: Float = selectedIndex.toFloat(),
 ) {
     if (items.isEmpty()) return
 
+    val clampedOffset = pageOffset.coerceIn(0f, items.lastIndex.toFloat())
+    val nearestIndex = clampedOffset.roundToInt().coerceIn(0, items.lastIndex)
     val density = LocalDensity.current
-    val selected = selectedIndex.coerceIn(0, items.lastIndex)
+    var pillWidthPx by remember { mutableIntStateOf(with(density) { 96.dp.roundToPx() }) }
 
-    BoxWithConstraints(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(
                 WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             )
-            .padding(horizontal = 18.dp)
-            .height(BarHeight + OverlayPadding * 2),
-        contentAlignment = Alignment.Center,
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+        shape = RoundedCornerShape(BarCorner),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
     ) {
-        val contentWidthPx = with(density) { maxWidth.toPx() }
-        val slotWidthPx = contentWidthPx / items.size
-        val thumbHalfWidthPx = with(density) { ThumbWidth.toPx() } / 2f
-        val thumbHalfHeightPx = with(density) { ThumbHeight.toPx() } / 2f
-        val thumbCenterYPx = with(density) { ThumbCenterY.toPx() }
-
-        // 镜头位置：点击切换时用弹簧，长按拖动时直接跟随手指。
-        val lensIndex = remember { Animatable(selected.toFloat()) }
-        var dragX by remember { mutableFloatStateOf(Float.NaN) }
-        val scope = rememberCoroutineScope()
-
-        LaunchedEffect(selected) {
-            lensIndex.animateTo(
-                targetValue = selected.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = 0.8f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
-        }
-
-        LiquidGlassSurface(
-            lensRect = {
-                val centerX = if (dragX.isFinite()) dragX else (lensIndex.value + 0.5f) * slotWidthPx
-                Rect(
-                    left = centerX - thumbHalfWidthPx,
-                    top = thumbCenterYPx - thumbHalfHeightPx,
-                    right = centerX + thumbHalfWidthPx,
-                    bottom = thumbCenterYPx + thumbHalfHeightPx,
-                )
-            },
-            cornerRadius = ThumbCorner,
-            contentScale = ThumbContentScale,
-            // 选中胶囊改成实心主色：白色透镜太淡，参考图里选中项是实心深蓝胶囊配白字。
-            lensFill = MaterialTheme.colorScheme.primary,
+        BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(items.size, slotWidthPx) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { offset ->
-                            dragX = offset.x.coerceIn(slotWidthPx / 2f, contentWidthPx - slotWidthPx / 2f)
-                        },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            dragX = (dragX + amount.x)
-                                .coerceIn(slotWidthPx / 2f, contentWidthPx - slotWidthPx / 2f)
-                        },
-                        onDragEnd = {
-                            val target = (dragX / slotWidthPx)
-                                .toInt()
-                                .coerceIn(0, items.lastIndex)
-                            onSelect(target)
-                            scope.launch {
-                                lensIndex.snapTo(target.toFloat())
-                                dragX = Float.NaN
-                                lensIndex.animateTo(
-                                    targetValue = target.toFloat(),
-                                    animationSpec = spring(),
-                                )
-                            }
-                        },
-                        onDragCancel = {
-                            val target = selected
-                            scope.launch {
-                                lensIndex.snapTo(target.toFloat())
-                                dragX = Float.NaN
-                            }
-                        },
-                    )
-                },
-            background = {
-                FrostedCapsule(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxWidth()
-                        .height(BarHeight),
-                )
-            },
-            content = {
-                NavRow(
-                    items = items,
-                    selected = selected,
-                    onSelect = onSelect,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxWidth()
-                        .height(BarHeight),
-                )
-            },
-        )
-    }
-}
+                .fillMaxWidth()
+                .height(BarHeight)
+                .padding(horizontal = 8.dp),
+        ) {
+            val slotWidthPx = constraints.maxWidth.toFloat() / items.size
 
-/** 四个页签。 */
-@Composable
-private fun NavRow(
-    items: List<LiquidNavItem>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEachIndexed { index, item ->
-            val isSelected = index == selected
-            val interactionSource = remember { MutableInteractionSource() }
-            val itemModifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .semantics { contentDescription = item.label }
-                .selectable(
-                    selected = isSelected,
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Tab,
-                    onClick = { onSelect(index) },
-                )
-
-            Box(
-                modifier = itemModifier,
-                contentAlignment = Alignment.Center,
+            // 四格灰图标：只负责点按与显示，胶囊从上面滑过。
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = if (isSelected) item.selectedIcon else item.icon,
-                    contentDescription = null,
-                    tint = if (isSelected) {
-                        colors.onPrimary
-                    } else {
-                        colors.onSurface.copy(alpha = 0.72f)
+                items.forEachIndexed { index, item ->
+                    val isSelected = index == nearestIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics {
+                                contentDescription = item.label
+                                selected = isSelected
+                            }
+                            .selectable(
+                                selected = isSelected,
+                                onClick = { onSelect(index) },
+                                role = Role.Tab,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
+
+            // 滑动的胶囊：中心对准连续页码的位置，内容是离得最近的页签。
+            val pillCenterXPx = (clampedOffset + 0.5f) * slotWidthPx
+            Surface(
+                shape = CircleShape,
+                color = FeNavy,
+                contentColor = Color.White,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset { IntOffset((pillCenterXPx - pillWidthPx / 2f).roundToInt(), 0) }
+                    .onSizeChanged { pillWidthPx = it.width }
+                    .animateContentSize(
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 1000f),
+                    ),
+            ) {
+                AnimatedContent(
+                    targetState = nearestIndex,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(150)) togetherWith
+                            fadeOut(animationSpec = tween(150))
                     },
-                    modifier = Modifier
-                        .offset(y = NavIconOffset)
-                        .size(NavGlyph),
-                )
-                Text(
-                    text = item.label,
-                    fontSize = NavLabelSize,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Visible,
-                    color = if (isSelected) {
-                        colors.onPrimary
-                    } else {
-                        colors.onSurface.copy(alpha = 0.66f)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 5.dp),
-                )
+                    label = "nav-pill-content",
+                ) { index ->
+                    Row(
+                        modifier = Modifier
+                            .height(SelectedPillHeight)
+                            .padding(horizontal = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = items[index].selectedIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = items[index].label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
-}
-
-/** 底栏的磨砂胶囊底：半透明表面色 + 顶部高光 + 白色玻璃边 + 下方柔和投影。 */
-@Composable
-private fun FrostedCapsule(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier.drawWithCache {
-            val shape = RoundedCornerShape(BarCorner)
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val path = Path().apply { addOutline(outline) }
-            val fill = Brush.verticalGradient(
-                0f to colors.surface.copy(alpha = 0.78f),
-                0.14f to colors.surface.copy(alpha = 0.66f),
-                0.55f to colors.surface.copy(alpha = 0.62f),
-                1f to colors.surface.copy(alpha = 0.74f),
-            )
-            val sheen = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.34f),
-                0.20f to Color.White.copy(alpha = 0.08f),
-                0.46f to Color.Transparent,
-            )
-            val rim = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.92f),
-                0.16f to Color.White.copy(alpha = 0.18f),
-                0.68f to colors.outlineVariant.copy(alpha = 0.10f),
-                1f to colors.outlineVariant.copy(alpha = 0.38f),
-            )
-            val rimStroke = Stroke(width = 1.dp.toPx())
-            val shadowBrush = Brush.radialGradient(
-                0f to Color.Black.copy(alpha = 0.12f),
-                0.62f to Color.Black.copy(alpha = 0.05f),
-                1f to Color.Transparent,
-                center = Offset(size.width / 2f, size.height * 1.06f),
-                radius = size.width * 0.56f,
-            )
-            onDrawBehind {
-                drawOval(
-                    brush = shadowBrush,
-                    topLeft = Offset(size.width * 0.10f, size.height * 0.86f),
-                    size = Size(size.width * 0.80f, size.height * 0.62f),
-                )
-                drawPath(path, fill)
-                drawPath(path, sheen)
-                drawPath(path, rim, style = rimStroke)
-            }
-        },
-    ) {}
 }

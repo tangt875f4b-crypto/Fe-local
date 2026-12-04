@@ -71,9 +71,11 @@ fun FeNavContainer(
     onPredictiveBackChanged: (PredictiveBackAnimation) -> Unit,
     onPredictiveBackExitDirectionChanged: (PredictiveBackExitDirection) -> Unit,
     selectedRootPage: Int,
+    rootPageOffset: Float = 0f,
     mainContent: @Composable () -> Unit,
 ) {
     val selectedRootPageState = rememberUpdatedState(selectedRootPage)
+    val rootPageOffsetState = rememberUpdatedState(rootPageOffset)
     val selectRootPageState = rememberUpdatedState(onSelectRootPage)
 
     val predictiveBackAnimationHandler = remember(
@@ -140,6 +142,7 @@ fun FeNavContainer(
                     FeRootNavigationScaffold(
                         showRootNavigation = true,
                         selectedPage = selectedRootPageState.value,
+                        pageOffset = rootPageOffsetState.value,
                         onNavigatePage = selectRootPageState.value,
                     ) { innerPadding ->
                         Box(modifier = Modifier.padding(innerPadding)) {

@@ -1,6 +1,8 @@
 package com.shuaiqiu.fuckets100.feature.activation
 
 import android.content.pm.PackageManager
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -9,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -24,6 +27,7 @@ import com.shuaiqiu.fuckets100.ShizukuManager
 import com.shuaiqiu.fuckets100.ShizukuState
 import com.shuaiqiu.fuckets100.ZWCHelper
 import com.shuaiqiu.fuckets100.core.common.maskPhoneNumber
+import com.shuaiqiu.fuckets100.core.designsystem.FeHeroCard
 @Composable
 internal fun FeModeStatusCard(
     currentMode: ActivationMode,
@@ -82,11 +86,6 @@ internal fun FeModeStatusCard(
     }
 
     val isActive = statusColor == MaterialTheme.colorScheme.primary
-    val statusContainerColor = if (isActive) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.errorContainer
-    }
 
     val (statusTitle, statusDesc, statusDetail) = when (currentMode) {
         ActivationMode.DEFAULT -> Triple("未激活", "尚未配置核心终端行为", null)
@@ -132,48 +131,30 @@ internal fun FeModeStatusCard(
         }
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = statusContainerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (isActive) Icons.Default.CheckCircle else Icons.Default.Warning,
-                contentDescription = null,
-                tint = statusColor,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(currentMode.icon, contentDescription = null, tint = statusColor, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(statusTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(3.dp))
-                Text(statusDesc, style = MaterialTheme.typography.bodySmall, color = statusColor)
-                if (statusDetail != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(statusDetail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (!isActive && currentMode == ActivationMode.SHIZUKU && !shizukuState.isRunning) {
-                Spacer(Modifier.width(8.dp))
-                FilledTonalButton(
+    val badgeText = when (currentMode) {
+        ActivationMode.DEFAULT -> "未激活"
+        ActivationMode.SHIZUKU -> "Shizuku"
+        ActivationMode.ROOT -> "Root"
+        ActivationMode.DIRECT_READ -> "直读"
+        ActivationMode.CLOUD -> "云端"
+    }
+    val subtitle = if (statusDetail != null) "$statusDesc • $statusDetail" else statusDesc
+
+    FeHeroCard(
+        badgeText = badgeText,
+        title = statusTitle,
+        subtitle = subtitle,
+        titleIcon = if (isActive) null else Icons.Default.Warning,
+        action = if (!isActive && currentMode == ActivationMode.SHIZUKU && !shizukuState.isRunning) {
+            {
+                OutlinedButton(
                     onClick = { ShizukuManager.openShizukuDownloadPage(context) },
-                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                 ) { Text("去下载", style = MaterialTheme.typography.labelLarge) }
             }
-        }
-    }
+        } else null,
+    )
 }

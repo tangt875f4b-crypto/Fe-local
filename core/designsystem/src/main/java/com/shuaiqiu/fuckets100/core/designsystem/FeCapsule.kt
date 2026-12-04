@@ -1,16 +1,24 @@
 package com.shuaiqiu.fuckets100.core.designsystem
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,20 +28,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Fe 胶囊设计语言。
  *
- * 对标参考图里的胶囊做法：筛选小胶囊选中实心、未选描边；行内状态用实心小徽章；
- * 主操作是实心胶囊按钮，次操作是描边胶囊按钮；设置行图标放在浅色圆角小方块里。
- * 颜色全部取自当前主题色板，亮暗模式与动态取色都自动适配，不写死色值。
+ * 对标参考图（SukiSU Nova 首页）：深藏青是整套胶囊的身份色，选中项、徽章、
+ * 主按钮、Hero 卡都用它；未选项只留 1dp 描边和灰字，不抢戏。
+ * 藏青色值从参考截图里直接取样：Hero 卡与选中胶囊都是 #4D5E8A。
  */
 
-// 筛选小胶囊：32dp 高。选中是实心深色配浅色字，未选是 1dp 描边配透明底。
+// 参考图里的深藏青：Hero 卡底、选中胶囊、计数徽章、主按钮共用。
+val FeNavy: Color = Color(0xFF4D5E8A)
+
+// 筛选小胶囊：32dp 高。选中是实心藏青配白字，未选是 1dp 描边配透明底。
 @Composable
 fun FeFilterChip(
     selected: Boolean,
@@ -48,8 +62,8 @@ fun FeFilterChip(
         enabled = enabled,
         modifier = modifier.height(32.dp),
         shape = CircleShape,
-        color = if (selected) colors.onSurface else Color.Transparent,
-        contentColor = if (selected) colors.surface else colors.onSurfaceVariant,
+        color = if (selected) FeNavy else Color.Transparent,
+        contentColor = if (selected) Color.White else colors.onSurfaceVariant,
         border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Box(
@@ -65,13 +79,13 @@ fun FeFilterChip(
     }
 }
 
-// 实心小徽章：深色小胶囊加白色粗体字，用于行内状态标签。
+// 实心小徽章：藏青小胶囊加白色粗体字，用于行内状态标签。
 @Composable
 fun FeBadge(
     text: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.primary,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    containerColor: Color = FeNavy,
+    contentColor: Color = Color.White,
 ) {
     Surface(
         modifier = modifier,
@@ -89,7 +103,7 @@ fun FeBadge(
     }
 }
 
-// 主操作胶囊按钮：实心、48dp 高、两侧 24dp 内边距，文字用标题半粗体。
+// 主操作胶囊按钮：实心藏青、48dp 高、两侧 24dp 内边距，文字用标题半粗体。
 @Composable
 fun FeCapsuleButton(
     onClick: () -> Unit,
@@ -102,6 +116,10 @@ fun FeCapsuleButton(
         enabled = enabled,
         modifier = modifier.height(48.dp),
         shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = FeNavy,
+            contentColor = Color.White,
+        ),
         contentPadding = PaddingValues(horizontal = 24.dp),
         content = content,
     )
@@ -143,7 +161,7 @@ fun FeCapsuleOutlineButton(
     )
 }
 
-// 图标小方块：40dp 浅色圆角方块加 22dp 主色图标，用于设置行左侧。
+// 图标小方块：40dp 浅色圆角方块加 22dp 藏青图标，用于设置行左侧。
 @Composable
 fun FeIconTile(
     icon: ImageVector,
@@ -162,8 +180,101 @@ fun FeIconTile(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = FeNavy,
             modifier = Modifier.size(22.dp),
         )
+    }
+}
+
+/**
+ * Hero 卡：参考图首页那张深藏青大卡。
+ *
+ * 白色小胶囊徽章在左上，大标题白字加粗在下，副标题白字七成透明；
+ * 右上角有两圈淡白圆环加一颗实心圆，圆心顶出卡外、被圆角裁掉。
+ * [action] 放在副标题下方，例如卡里的去下载按钮。
+ */
+@Composable
+fun FeHeroCard(
+    badgeText: String,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    titleIcon: ImageVector? = null,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(FeNavy)
+            .padding(20.dp),
+    ) {
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 44.dp, y = (-44).dp)
+                .size(168.dp),
+        ) {
+            val r = size.minDimension / 2f
+            drawCircle(
+                color = Color.White.copy(alpha = 0.12f),
+                radius = r,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.16f),
+                radius = r * 0.68f,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.12f),
+                radius = r * 0.30f,
+            )
+        }
+        Column {
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                contentColor = FeNavy,
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                )
+                if (titleIcon != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = titleIcon,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = subtitle,
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 15.sp,
+                maxLines = 2,
+            )
+            if (action != null) {
+                Spacer(Modifier.height(14.dp))
+                action()
+            }
+        }
     }
 }
