@@ -386,6 +386,10 @@ internal class AutoCompleteEngine(
         // 2026-12-03：seq_id 空串 + is_confirm_commit + parent_account_id 三招
         // 都试过仍 91002；缺的是 set_id——注释自认官方提交链路参数，同步
         // 已带它且认账，提交此前一直没传。
+        // 2026-12-05：#11 带 set_id + resource_id 仍 91002，提交参数已齐（homework_id /
+        // set_id / resource_id / seq_id 空串 / use_time / is_confirm_commit /
+        // parent_account_id），不再盲改；把本次提交参数写进日志，供下轮定位。
+        FeFileLog.line("提交作业：homework_id=$homeworkIdValue，set_id=$actualSetId，resource_id=$resourceId，use_time=${finalUseTime}秒，seq_id=空")
         runCatching {
             callWithTokenRefresh(session) { token ->
                 ETS100ApiClient.submitHomework(
@@ -748,34 +752,6 @@ internal class AutoCompleteEngine(
         if (delta == null || unit == "percent") return false
         val material = max(OFFICIAL_MISMATCH_MATERIAL, 0.01 * paperTotal)
         return delta < -material
-    }
-
-    // ==================== sync order ====================
-
-    /** `section_wise_orders`：每节内部从 1 开始的题号。 */
-    private fun sectionWiseOrdersOf(questions: List<AutoQuestion>): List<Int> {
-        val counter = mutableMapOf<Int, Int>()
-        return questions.map { question ->
-            val next = (counter[question.sectionOrder] ?: 0) + 1
-            counter[question.sectionOrder] = next
-            next
-        }
-    }
-
-    /**
-     * 官方按 `entity_id + order` 定位某题；order = 节内 1-based 题号。
-     * 优先级：官方 res.json 的 question_order → 节内 1-based → sub_order + 1。
-     */
-    private fun resolveSyncOrder(
-        index: Int,
-        question: AutoQuestion,
-        officialOrders: List<Int>,
-        sectionWiseOrders: List<Int>,
-    ): Int {
-        if (officialOrders.isNotEmpty() && index < officialOrders.size) {
-            return officialOrders[index]
-        }
-        return sectionWiseOrders.getOrElse(index) { question.subOrder + 1 }
     }
 
     // ==================== 小工具 ====================

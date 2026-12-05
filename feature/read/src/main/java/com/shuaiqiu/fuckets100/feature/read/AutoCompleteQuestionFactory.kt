@@ -35,6 +35,12 @@ internal fun buildAutoQuestions(success: CloudPaperResult.Success): List<AutoQue
         Log.w(TAG, line)
         FeFileLog.line(line)
     }
+    val perQuestionEntityCount = success.paper.sections.sumOf { section ->
+        section.questions.count { it.entityId.isNotBlank() }
+    }
+    if (perQuestionEntityCount > 0) {
+        FeFileLog.line("📝 逐题 entity_id：$perQuestionEntityCount 道题各带官方 id（单词/词汇题）")
+    }
     // 朗读整篇按句展开：解析器只给整篇 1 道题（1 个 stid），服务器却按句计
     // complete；不展开就永远只同步 1 句。句子的原文取自已解析试卷 section
     // 第一题的 originalText（content.json 的 info.value），官方合并后的
@@ -226,7 +232,7 @@ private fun fromPaperSections(
                     options = emptyList(),
                     chooseRaw = "",
                     chooseId = "",
-                    entityId = section.officialEntityId,
+                    entityId = q.entityId.ifBlank { section.officialEntityId },
                     subOrder = qIdx,
                     point = q.score ?: 0.0,
                 )

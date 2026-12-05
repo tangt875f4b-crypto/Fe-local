@@ -127,7 +127,9 @@ object ETS100AnswerReader {
         val displayOrder: Int? = null,
         val content: AnswerContent = AnswerContent.Reading(""),  // 用于UI显示
         /** 官方逐题满分（来自 res.json 的 question_score）；本地模式或旧路径为 null */
-        val score: Double? = null
+        val score: Double? = null,
+        /** 逐题官方 entity_id（单词/词汇题每词一个 id；为空时用 section 的 officialEntityId）。 */
+        val entityId: String = ""
     ) {
         // 兼容性别名 - ReadScreen 使用 question.question
         val question: String get() = cleanQuestionText(questionText)
@@ -580,7 +582,16 @@ object ETS100AnswerReader {
             // 兜底为空才重新抛原异常。
             val fallback = localFallback()
             if (fallback.isNotEmpty()) return Pair(fallback, originalContent)
-            throw e
+            // 兜底也为空：把内容形态写进异常消息，下次 feb 日志直接看到是哪种
+            // 未识别的结构，不用再猜（单词/词汇题就是在这里被发现的）。
+            val topKeys = mutableListOf<String>()
+            val keyIter = json.keys()
+            while (keyIter.hasNext()) topKeys.add(keyIter.next())
+            throw ResolverAuthorizationDeniedException(
+                "${e.message ?: "答案解析功能当前不可用"}" +
+                    "（structure_type=${json.optString("structure_type", "")}，" +
+                    "顶层字段=${topKeys.joinToString(",").take(120)}）"
+            )
         }
         if (native.length() == 0) {
             Log.w(

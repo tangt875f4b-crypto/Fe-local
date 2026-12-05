@@ -35,7 +35,14 @@ internal fun parseLocalContentJson(
     originalContent: String?,
 ): List<ETS100AnswerReader.Question> {
     val structureType = json.optString("structure_type", "")
-    val info = json.optJSONObject("info") ?: return emptyList()
+    val info = json.optJSONObject("info")
+    if (info == null) {
+        // 无 info：不是标准试卷，走单词/词汇解析（word_question / words / data）。
+        // 标准试卷一定有 info；单词题的顶层就是单词数组，没有 info 对象。
+        return sortQuestionsByOfficialOrder(
+            parseWordQuestions(json, startIndex, category, typeName, sectionCaption, originalContent)
+        )
+    }
     val questions = mutableListOf<ETS100AnswerReader.Question>()
     // info.topic：picture 题的题干；无 topic 时 picture 用“信息转述”，通用 std 兜底用 typeName。
     val topicText = cleanQuestionText(stripEtsThPrefix(info.optString("topic", "")))
@@ -227,6 +234,103 @@ internal fun parseLocalContentJson(
         else -> parseGeneric()
     }
     return sortQuestionsByOfficialOrder(questions)
+}
+
+/**
+ * 词汇/单词类内容（无 info 的顶层数组形态）：word_question / word_questions /
+ * words / word / questions / data（word/struct 项含 question 子数组）。
+ * 每词一题：词文本做题面与答案，词的 question_id/id/word_id 做逐题 entityId。
+ * 标准试卷一定有 info；没有 info 说明不是试卷，直接走这里。
+ */
+internal fun parseWordQuestions(
+    json: JSONObject,
+    startIndex: Int,
+    category: String,
+    typeName: String,
+    sectionCaption: String,
+    originalContent: String?,
+): List<ETS100AnswerReader.Question> {
+    fun optPositiveInt(obj: JSONObject, key: String): Int? = when (val raw = obj.opt(key)) {
+        is Number -> raw.toInt().takeIf { it > 0 }
+        is String -> parsePositiveInt(raw)
+        else -> null
+    }
+
+    fun wordText(obj: JSONObject): String {
+        for (key in arrayOf("word", "text", "content", "name", "title")) {
+            val value = obj.optString(key, "").trim()
+            if (value.isNotEmpty()) return cleanQuestionText(stripEtsThPrefix(value))
+        }
+        val questionRaw = obj.opt("question")
+        if (questionRaw is String && questionRaw.isNotBlank()) {
+            return cleanQuestionText(stripEtsThPrefix(questionRaw.trim()))
+        }
+        return ""
+    }
+
+    fun wordId(obj: JSONObject): String {
+        for (key in arrayOf("question_id", "id", "word_id", "qid")) {
+            optPositiveInt(obj, key)?.let { return it.toString() }
+        }
+        return ""
+    }
+
+    fun makeWordQuestion(index: Int, text: String, entityId: String): ETS100AnswerReader.Question =
+        ETS100AnswerReader.Question(
+            order = startIndex + index + 1,
+            sectionOrder = index + 1,
+            sectionCaption = sectionCaption,
+            typeName = typeName,
+            questionText = text,
+            answers = listOf(text),
+            originalText = text,
+            category = category,
+            displayOrder = startIndex + index + 1,
+            content = ETS100AnswerReader.AnswerContent.Reading(originalContent.orEmpty()),
+            score = null,
+            entityId = entityId,
+        )
+
+    val questions = mutableListOf<ETS100AnswerReader.Question>()
+    var skipped = 0
+    fun addWord(obj: JSONObject, parent: JSONObject? = null) {
+        val text = wordText(obj).ifBlank { parent?.let { wordText(it) }.orEmpty() }
+        if (text.isBlank()) {
+            skipped++
+            return
+        }
+        val entityId = wordId(obj).ifBlank { parent?.let { wordId(it) }.orEmpty() }
+        questions.add(makeWordQuestion(questions.size, text, entityId))
+    }
+
+    // 候选数组按优先级试；命中一个且有词就停，不再试别的，避免同一份内容解析两次。
+    for (key in arrayOf("word_question", "word_questions", "words", "word", "questions", "data")) {
+        val array = json.optJSONArray(key) ?: continue
+        if (array.length() == 0) continue
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val subQuestions = item.optJSONArray("question")
+            if (subQuestions != null && subQuestions.length() > 0) {
+                // word/struct 形：每项含 question 子数组，词文本/词 id 可能在父项。
+                for (j in 0 until subQuestions.length()) {
+                    val sub = subQuestions.optJSONObject(j) ?: continue
+                    addWord(sub, parent = item)
+                }
+            } else {
+                addWord(item)
+            }
+        }
+        if (questions.isNotEmpty()) break
+    }
+    if (questions.isEmpty()) {
+        val topKeys = mutableListOf<String>()
+        val keyIter = json.keys()
+        while (keyIter.hasNext()) topKeys.add(keyIter.next())
+        Log.w(TAG, "单词解析：无 info 且顶层无单词数组，跳过 $skipped 个无文本项，顶层字段=${topKeys.joinToString(",").take(120)}")
+    } else {
+        Log.i(TAG, "单词解析：${questions.size} 个词，带逐题 entity_id ${questions.count { it.entityId.isNotBlank() }} 个，跳过 $skipped 个")
+    }
+    return questions
 }
 
 /** 用官方 `res.json` 给解析器原始题目盖分/补题号；失败或无模板时原样返回。 */

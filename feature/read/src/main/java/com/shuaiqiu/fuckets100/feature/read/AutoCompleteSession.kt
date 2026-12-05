@@ -5,6 +5,7 @@ import com.shuaiqiu.fuckets100.ActivationMode
 import com.shuaiqiu.fuckets100.ETS100AuthManager
 import com.shuaiqiu.fuckets100.ResolverAuthorizationDeniedException
 import com.shuaiqiu.fuckets100.SettingsManager
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import com.shuaiqiu.fuckets100.requireCloudAuthorizedOrLocalFallback
 
 /**
@@ -37,9 +38,23 @@ internal suspend fun resolveSession(context: Context): Session {
     if (loginMethod == ETS100AuthManager.LOGIN_METHOD_PASSWORD ||
         loginMethod == ETS100AuthManager.LOGIN_METHOD_CHANGYAN_WEB
     ) {
-        val token = ETS100AuthManager.getToken(context).orEmpty()
         val parentId = ETS100AuthManager.getParentAccountId(context).orEmpty()
-        if (token.isEmpty() || parentId.isEmpty()) {
+        if (parentId.isEmpty()) {
+            throw AutoCompleteException("请登录E听说账号")
+        }
+        // 2026-12-05：做完作业 e听说掉登录——Fe 与 e听说各持一个会话，服务器
+        // 只认一个在线会话，Fe 的会话会把 e听说顶掉。开跑前先 root 复用 e听说
+        // 自己的登录态（只读，失败就回落），让 Fe 与 e听说用同一个会话，不顶号。
+        // 复用失败/无 root 时回落到 Fe 自己存的 token，行为与以前一致。
+        val importedToken = runCatching { EtsSessionImport.importSession()?.token.orEmpty() }.getOrNull().orEmpty()
+        val token = if (importedToken.isNotBlank()) {
+            ETS100AuthManager.updateToken(context, importedToken)
+            FeFileLog.line("本次使用 e听说登录态同步，与 e听说同会话（不顶号）")
+            importedToken
+        } else {
+            ETS100AuthManager.getToken(context).orEmpty()
+        }
+        if (token.isEmpty()) {
             throw AutoCompleteException("请登录E听说账号")
         }
         return Session(token, parentId)
