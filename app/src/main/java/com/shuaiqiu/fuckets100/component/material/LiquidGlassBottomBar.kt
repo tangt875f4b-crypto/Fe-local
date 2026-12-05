@@ -1,22 +1,26 @@
 package com.shuaiqiu.fuckets100.component.material
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -24,26 +28,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import com.shuaiqiu.fuckets100.core.designsystem.FeNavy
-import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /** 底栏的单个条目。 */
 internal data class LiquidNavItem(
@@ -54,24 +50,23 @@ internal data class LiquidNavItem(
 
 private val BarHeight = 64.dp
 private val BarCorner = 32.dp
-private val SelectedPillHeight = 46.dp
-private val PillHorizontalPadding = 18.dp
-private val PillIconSize = 22.dp
-private val PillIconGap = 8.dp
-private val PillLabelSize = 14.sp
+private val ItemHeight = 48.dp
 
 /**
- * 悬浮胶囊底栏，对标参考视频（SukiSU Nova 首页底栏）逐帧看到的做法。
+ * 悬浮胶囊底栏，对标视频里 SukiSU 的 Material 底栏。
  *
- * 一枚藏青实心胶囊跟着 HorizontalPager 的连续页码走：点按切页时翻页动画
- * 带着它滑，手指横滑页面时它跟着手指走。滑的过程中胶囊的中心和宽度都
- * 按同一进度在相邻两个页签之间插值（宽了就拉长、窄了就收短，文字来不
- * 及换时会被胶囊圆角裁掉半个字，跟视频里一模一样）；滑过中点那一刻内容
- * 直接换成新页签，不淡入淡出。
- *
- * 位置和宽度是每帧纯算术 + graphicsLayer 平移，不经过布局动画、不经过
- * 内容淡入淡出，所以不掉帧。页码由调用方以 lambda 传入，底栏自己在
- * 组合时读它，只让底栏这一小块跟着翻页重组，不牵连整页。
+ * 关键改法（之前那版卡顿的根因都在这里）：
+ * - 没有一枚横着滑过去的胶囊。每个页签自己就是一枚胶囊：选中那项在原地
+ *   横向展开、露出白字，未选中那项在原地缩回只剩灰图标。胶囊不经过中间
+ *   页签，所以不会出现滑到一半换内容、文字被截一半的帧。
+ * - 底栏只看 selectedPage（Int），不跟 HorizontalPager 的连续偏移量。
+ *   旧版把 currentPage + currentPageOffsetFraction 一路传进 FeAppMain →
+ *   FeNavContainer → 底栏，翻页每帧都重组整棵树，页面越重越卡。
+ * - 展开/收缩只用 animateContentSize + expandHorizontally/shrinkHorizontally，
+ *   颜色用 animateColorAsState；删掉了 AnimatedContent 150ms 淡入淡出和
+ *   onSizeChanged 量宽度的循环，那两层动画是互相打架的第二根弹簧。
+ * 页面本身的横滑由 FeMainPagerState 的同一根弹簧驱动，点按瞬间底栏和
+ * 页面在同一帧开始动、同一时刻落定。
  */
 @Composable
 internal fun LiquidGlassBottomBar(
@@ -79,29 +74,8 @@ internal fun LiquidGlassBottomBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    pageOffsetProvider: () -> Float = { selectedIndex.toFloat() },
 ) {
     if (items.isEmpty()) return
-
-    // 只在这里读翻页状态：重组范围收在底栏内部，不牵连整页。
-    val pageOffset = pageOffsetProvider().coerceIn(0f, items.lastIndex.toFloat())
-    val nearestIndex = pageOffset.roundToInt().coerceIn(0, items.lastIndex)
-    val density = LocalDensity.current
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = PillLabelSize, fontWeight = FontWeight.SemiBold)
-
-    // 每格胶囊的目标宽度：图标 + 间隔 + 文字实测宽 + 两侧内边距，量一次够用。
-    val pillWidthsPx = remember(items, textMeasurer) {
-        items.map { item ->
-            val textWidth = textMeasurer.measure(text = item.label, style = labelStyle).size.width
-            with(density) {
-                PillHorizontalPadding.roundToPx() * 2 +
-                    PillIconSize.roundToPx() +
-                    PillIconGap.roundToPx() +
-                    textWidth
-            }
-        }
-    }
 
     Surface(
         modifier = modifier
@@ -114,90 +88,75 @@ internal fun LiquidGlassBottomBar(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
     ) {
-        BoxWithConstraints(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(BarHeight)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 8.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val slotWidthPx = constraints.maxWidth.toFloat() / items.size
-
-            // 四格灰图标：只负责点按与显示，胶囊从上面滑过。
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items.forEachIndexed { index, item ->
-                    val isSelected = index == nearestIndex
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .semantics {
-                                contentDescription = item.label
-                                selected = isSelected
-                            }
-                            .selectable(
-                                selected = isSelected,
-                                onClick = { onSelect(index) },
-                                role = Role.Tab,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
+            items.forEachIndexed { index, item ->
+                BottomBarItem(
+                    item = item,
+                    selected = index == selectedIndex,
+                    onClick = { if (index != selectedIndex) onSelect(index) },
+                )
             }
+        }
+    }
+}
 
-            // 滑动的胶囊：中心与宽度都按页码进度在相邻两格之间插值。
-            val leftIndex = floor(pageOffset).toInt().coerceIn(0, items.lastIndex)
-            val rightIndex = (leftIndex + 1).coerceAtMost(items.lastIndex)
-            val fraction = (pageOffset - leftIndex).coerceIn(0f, 1f)
-            val pillCenterXPx = lerp(
-                (leftIndex + 0.5f) * slotWidthPx,
-                (rightIndex + 0.5f) * slotWidthPx,
-                fraction,
+@Composable
+private fun BottomBarItem(
+    item: LiquidNavItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) FeNavy else Color.Transparent,
+        label = "nav_item_container",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            Color.White
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+        },
+        label = "nav_item_content",
+    )
+
+    CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides contentColor,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(ItemHeight)
+                .clip(CircleShape)
+                .background(containerColor)
+                .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+                .animateContentSize()
+                .padding(horizontal = if (selected) 16.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (selected) item.selectedIcon else item.icon,
+                contentDescription = if (selected) null else item.label,
+                modifier = Modifier.size(22.dp),
             )
-            val pillWidthPx = lerp(
-                pillWidthsPx[leftIndex].toFloat(),
-                pillWidthsPx[rightIndex].toFloat(),
-                fraction,
-            )
-            Surface(
-                shape = CircleShape,
-                color = FeNavy,
-                contentColor = Color.White,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .width(with(density) { pillWidthPx.toDp() })
-                    .graphicsLayer {
-                        translationX = pillCenterXPx - pillWidthPx / 2f
-                    },
+            AnimatedVisibility(
+                visible = selected,
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally(),
             ) {
-                Row(
-                    modifier = Modifier
-                        .height(SelectedPillHeight)
-                        .padding(horizontal = PillHorizontalPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = items[nearestIndex].selectedIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(PillIconSize),
-                    )
-                    Spacer(Modifier.width(PillIconGap))
-                    Text(
-                        text = items[nearestIndex].label,
-                        fontSize = PillLabelSize,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                }
+                Text(
+                    text = item.label,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
     }

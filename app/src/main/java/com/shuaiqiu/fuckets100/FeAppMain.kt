@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults.flingBehavior
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.shuaiqiu.fuckets100.core.designsystem.FePageSpringSpec
 import com.shuaiqiu.fuckets100.core.designsystem.rememberFeMainPagerState
 import com.shuaiqiu.fuckets100.core.common.EtsAppVersion
 import com.shuaiqiu.fuckets100.feature.onboarding.OnboardingScreen
@@ -310,15 +312,20 @@ fun FeAppMain(
             onPredictiveBackChanged = { predictiveBackAnimation = it },
             onPredictiveBackExitDirectionChanged = { predictiveBackExitDirection = it },
             selectedRootPage = mainPagerState.selectedPage,
-            pageOffsetProvider = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
             mainContent = {
                 BackHandler(pagerState.currentPage != 0) {
                     mainPagerState.handlePageChange(0)
                 }
                 HorizontalPager(
                     state = pagerState,
-                    userScrollEnabled = mainPagerState.userScrollEnabled,
-                    beyondViewportPageCount = 1,
+                    // SukiSU 的做法：4 个页全预加载（beyondViewportPageCount = 3），
+                    // 手指滑过去时不用现组装重页面；点按和甩动共用同一根弹簧落定。
+                    // 旧版只预加载 1 页，滑到读取页/自动完成页那一下现组装，是卡顿主因。
+                    beyondViewportPageCount = 3,
+                    flingBehavior = flingBehavior(
+                        state = pagerState,
+                        snapAnimationSpec = FePageSpringSpec,
+                    ),
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     when (page) {

@@ -64,7 +64,6 @@ fun FeRootNavigationScaffold(
     showRootNavigation: Boolean,
     selectedPage: Int,
     onNavigatePage: (Int) -> Unit,
-    pageOffsetProvider: () -> Float = { 0f },
     content: @Composable (PaddingValues) -> Unit,
 ) {
     if (showRootNavigation && shouldShowNavigationRail()) {
@@ -84,7 +83,6 @@ fun FeRootNavigationScaffold(
                 if (showRootNavigation) {
                     RootBottomBar(
                         selectedPage = selectedPage,
-                        pageOffsetProvider = pageOffsetProvider,
                         onNavigatePage = onNavigatePage,
                     )
                 }
@@ -98,13 +96,11 @@ fun FeRootNavigationScaffold(
 @Composable
 private fun RootBottomBar(
     selectedPage: Int,
-    pageOffsetProvider: () -> Float,
     onNavigatePage: (Int) -> Unit,
 ) {
     LiquidGlassBottomBar(
         items = liquidItems,
         selectedIndex = selectedPage,
-        pageOffsetProvider = pageOffsetProvider,
         onSelect = onNavigatePage,
     )
 }
