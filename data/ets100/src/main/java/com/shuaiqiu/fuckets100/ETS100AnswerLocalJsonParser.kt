@@ -205,13 +205,19 @@ internal fun parseLocalContentJson(
     fun parseGeneric() {
         if (parseQuestionItems()) return
         if (parseChooseItems()) return
-        parseStdItems(
+        val parsed = parseStdItems(
             questionTextFor = { item, index ->
                 optPositiveInt(item, "xth")?.let { "第${it}题" }
                     ?: topicText.ifBlank { typeName }
             },
             originalText = originalContent,
         )
+        // 未知朗读类变体（例如课文朗读的新 structure_type）：没有逐题数组，
+        // 只有 info.value 整篇原文。兜底成 1 道整篇朗读题，交给工厂按句展开，
+        // 不要解析成 0 题把整支作业跳过。
+        if (!parsed && !originalContent.isNullOrBlank()) {
+            parseReadItem()
+        }
     }
 
     when (structureType) {

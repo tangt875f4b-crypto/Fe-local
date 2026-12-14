@@ -41,8 +41,9 @@ internal fun buildAutoQuestions(success: CloudPaperResult.Success): List<AutoQue
     if (perQuestionEntityCount > 0) {
         FeFileLog.line("📝 逐题 entity_id：$perQuestionEntityCount 道题各带官方 id（单词/词汇题）")
     }
-    // 朗读整篇按句展开：解析器只给整篇 1 道题（1 个 stid），服务器却按句计
-    // complete；不展开就永远只同步 1 句。句子的原文取自已解析试卷 section
+    // 课文朗读按句展开：解析器只给整篇 1 道题（1 个 stid），服务器却逐句计
+    // complete；不展开就永远只同步 1 句。试卷内模仿朗读则相反，整篇记账、
+    // 不展开（见 isReadingPassage 的证据说明）。句子的原文取自已解析试卷 section
     // 第一题的 originalText（content.json 的 info.value），官方合并后的
     // 试卷没有该字段时退回用题面文本，能拆出 2 句以上才展开。
     // 按 sectionCaption（即 contents 的 groupName）取原文，不按下标取：
@@ -52,17 +53,57 @@ internal fun buildAutoQuestions(success: CloudPaperResult.Success): List<AutoQue
             ?.takeIf { it.isNotBlank() }
             ?.let { section.caption to it }
     }.toMap()
-    val expanded = expandReadingPassages(built, passageTexts)
-    if (expanded.size != built.size) {
-        FeFileLog.line("📖 朗读整篇按句展开：${built.size} 道题 -> ${expanded.size} 道题（逐句同步）")
+    // 试卷内模仿朗读（collector.read）不展开、整篇只同步 1 次：题面必须换成
+    // 整篇原文，否则同步出去的文本是占位词“模仿朗读原文”，评分 XML 也跟着错。
+    val prepared = built.map { question ->
+        val passage = passageTexts[question.sectionCaption]?.takeIf { it.isNotBlank() }
+        if (passage != null && isWholePassageRead(question) &&
+            (question.ttsText.isBlank() || question.ttsText == "模仿朗读原文" ||
+                question.questionText == "模仿朗读原文")
+        ) {
+            question.copy(
+                questionText = passage,
+                ttsText = passage,
+                answers = listOf(passage),
+            )
+        } else {
+            question
+        }
+    }
+    // 朗读类留痕：分支名 / 题型 / category / 句数 / 同步口径，feb 日志一次看清。
+    for (question in prepared) {
+        val readingish = "read" in question.category || "repeat" in question.category ||
+            listOf("朗读", "复述", "跟读").any { it in question.typeName || it in question.sectionCaption }
+        if (readingish) {
+            val mode = if (isReadingPassage(question.category, question.typeName)) {
+                "逐句展开"
+            } else {
+                "整篇同步"
+            }
+            FeFileLog.line(
+                "📖 朗读分支 ${question.sectionCaption}：typeName=${question.typeName}，" +
+                    "category=${question.category}，句数=${readingSentencesOf(question, passageTexts).size}，$mode"
+            )
+        }
+    }
+    val expanded = expandReadingPassages(prepared, passageTexts)
+    if (expanded.size != prepared.size) {
+        FeFileLog.line("📖 朗读整篇按句展开：${prepared.size} 道题 -> ${expanded.size} 道题（逐句同步）")
     }
     return expanded
 }
 
+/** 试卷内模仿朗读整篇题：服务器整篇记账，只同步 1 次（与逐句的课文朗读区分）。 */
+private fun isWholePassageRead(question: AutoQuestion): Boolean =
+    !isReadingPassage(question.category, question.typeName) &&
+        (question.category == "collector.read" ||
+            question.typeName in setOf("模仿朗读", "短文朗读"))
+
 /**
  * 朗读类整篇题按句展开。
  *
- * 只拆“模仿朗读 / 短文复述”这类整篇 1 道题的题型（见 isReadingPassage）；
+ * 只拆课文朗读 / 课文跟读 / 逐句跟读 / 短文复述这类逐句记账的整篇题
+ * （见 isReadingPassage）；试卷内模仿朗读整篇记账，不拆。
  * 每句复用整篇的 entity_id、节内 order 按句号 1..N 排，与官方客户端逐句
  * 跟读的记账口径一致。满分按句均分、尾句补差，总和不变；拆不出 2 句以上
  * 时原样返回，不改行为。同步 / 上报 / 提交逻辑本身一字未动。

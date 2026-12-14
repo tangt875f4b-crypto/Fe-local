@@ -15,6 +15,7 @@ import com.shuaiqiu.fuckets100.PaperSourceExporter
 import com.shuaiqiu.fuckets100.ResolverAuthorizationDeniedException
 import com.shuaiqiu.fuckets100.SettingsManager
 import com.shuaiqiu.fuckets100.ZipPasswordGenerator
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import com.shuaiqiu.fuckets100.requireCloudAndResolverAuthorizedOrLocalFallback
 import java.io.File
 import org.json.JSONArray
@@ -497,6 +498,12 @@ private suspend fun parseZipContent(
         ReadCloudLog.info("   ├─ structure_type: $structureType")
         ReadCloudLog.info("   ├─ group_name: ${content.groupName}")
         ReadCloudLog.info("   ├─ raw数量: question=$questionCountInJson, xtlist=$chooseCountInJson, std=$stdCountInJson")
+        // feb 日志留痕：新题型（例如课文朗读）一次实测就能看出官方
+        // structure_type 与分支名的对应关系，不用再猜。
+        FeFileLog.line(
+            "📄 分支 ${content.groupName}：structure_type=$structureType，" +
+                "question=$questionCountInJson，xtlist=$chooseCountInJson，std=$stdCountInJson"
+        )
 
         val infoJson = File(extractDir, "info.json").takeIf { it.isFile }?.readText().orEmpty()
         val content2Json = File(extractDir, "content2.json").takeIf { it.isFile }?.readText().orEmpty()

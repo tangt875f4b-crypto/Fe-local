@@ -18,10 +18,24 @@ import com.shuaiqiu.fuckets100.ETS100ApiClient
 //   的 section（官方合并后的大题）退回按全局题号匹配。
 // ============================================================================
 
-/** 是否朗读类整篇题（整篇 1 道题、服务器按句计进度）。 */
+/**
+ * 是否按句计的课文朗读类整篇题（整篇 1 个 stid、服务器逐句计 complete）。
+ *
+ * 证据分两类，不能一刀切：
+ * - 课文朗读 / 课文跟读 / 逐句跟读 / 短文复述（collector.repeat_essay）：
+ *   L63 课文逐句跟读只同步 1 句时 complete=9（共 11 句），必须逐句展开同步。
+ * - 试卷内模仿朗读（collector.read）：模拟试题37 两篇整篇第一句 sync 就给
+ *   整篇分，后续句子 sync 全回 point 0，只同步整篇 1 次即可，不要展开。
+ * 分支名（group_name）就是“课文朗读”时以分支名为准：即使 structure_type
+ * 是 collector.read 也逐句展开——服务器若按整篇记账，多同步的句子只是
+ * point 0 空转；若按句记账，不展开则 complete 永远卡在 1/N。
+ */
 internal fun isReadingPassage(category: String, typeName: String): Boolean =
-    typeName in setOf("模仿朗读", "短文复述") ||
-        category in setOf("read_chapter", "collector.read")
+    category in setOf("collector.repeat_essay", "repeat_essay") ||
+        typeName.contains("课文朗读") ||
+        typeName.contains("课文跟读") ||
+        typeName.contains("逐句跟读") ||
+        typeName == "短文复述"
 
 /**
  * 按句切分一段朗读原文。
