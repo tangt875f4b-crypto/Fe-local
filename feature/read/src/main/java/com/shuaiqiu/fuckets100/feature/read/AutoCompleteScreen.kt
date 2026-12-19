@@ -31,7 +31,9 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -129,6 +131,16 @@ fun AutoCompleteScreen(
             }
 
             item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { multiSelect = true; viewModel.selectAllUnfinished() },
+                        enabled = !state.isRunning && state.section != HomeworkSection.HISTORY,
+                    ) { Text("全选未完成") }
+                    TextButton(
+                        onClick = viewModel::clearSelection,
+                        enabled = !state.isRunning && state.selectedHomeworks.isNotEmpty(),
+                    ) { Text("清空勾选") }
+                }
                 Text(
                     if (multiSelect) {
                         "多选模式：已选 ${state.selectedHomeworks.size} 个分支，点下方按钮一键完成"
@@ -279,11 +291,43 @@ private fun TargetCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewMo
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Slider(
-                value = state.targetRatio,
-                onValueChange = viewModel::setTargetRatio,
-                valueRange = 0.3f..0.95f,
-                enabled = !state.isRunning,
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(80, 85, 90, 95).forEach { percent ->
+                    FeFilterChip(
+                        selected = (state.targetRatio * 100).roundToInt() == percent,
+                        onClick = { viewModel.setTargetRatio(percent / 100f) },
+                        label = "$percent%",
+                        enabled = !state.isRunning,
+                    )
+                }
+            }
+            var customText by remember(state.targetRatio) {
+                mutableStateOf((state.targetRatio * 100).roundToInt().toString())
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = customText,
+                    onValueChange = { customText = it.filter { c -> c.isDigit() }.take(3) },
+                    label = { Text("自定义 %") },
+                    singleLine = true,
+                    enabled = !state.isRunning,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = {
+                        customText.toIntOrNull()?.let { viewModel.setTargetRatio(it / 100f) }
+                    },
+                    enabled = !state.isRunning && customText.toIntOrNull() in 30..95,
+                ) { Text("应用") }
+            }
+            Text(
+                "可填 30–95，上限 95% 卷面",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

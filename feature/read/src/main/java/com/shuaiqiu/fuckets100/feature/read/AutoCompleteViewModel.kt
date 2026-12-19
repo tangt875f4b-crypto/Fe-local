@@ -106,7 +106,11 @@ class AutoCompleteViewModel @Inject constructor(
                 status = section.status,
                 homeworks = cached,
                 selectedHomeworkId = null,
-                selectedHomeworkIds = defaultSelection(cached),
+                selectedHomeworkIds = if (section == HomeworkSection.TODO) {
+                    defaultSelection(cached)
+                } else {
+                    emptySet()
+                },
             )
         }
         if (cached.isEmpty()) loadHomeworks(accountOnline)
@@ -165,7 +169,13 @@ class AutoCompleteViewModel @Inject constructor(
                     it.copy(
                         homeworksBySection = bySection,
                         homeworks = current,
-                        selectedHomeworkIds = keepSelection.ifEmpty { defaultSelection(current) },
+                        selectedHomeworkIds = keepSelection.ifEmpty {
+                            if (_uiState.value.section == HomeworkSection.TODO) {
+                                defaultSelection(current)
+                            } else {
+                                emptySet()
+                            }
+                        },
                         selectedHomeworkId = current.firstOrNull()?.let(::cloudHomeworkIdentity),
                         cloudBaseUrl = baseUrl,
                         isLoading = false,
@@ -276,6 +286,14 @@ class AutoCompleteViewModel @Inject constructor(
                 selectedHomeworkIds = it.selectedHomeworkIds + id,
                 selectedHomeworkId = id, result = null, error = null,
             )
+        }
+    }
+
+    /** 全选当前分区未完成分支（待补交默认不全选，手动点才全选）。 */
+    fun selectAllUnfinished() {
+        if (_uiState.value.isRunning) return
+        _uiState.update {
+            it.copy(selectedHomeworkIds = defaultSelection(it.homeworks), result = null, error = null)
         }
     }
 
