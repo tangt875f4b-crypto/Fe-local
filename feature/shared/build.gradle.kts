@@ -9,7 +9,9 @@ plugins {
 
 android {
     namespace = "com.shuaiqiu.fuckets100.feature.shared"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 26

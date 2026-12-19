@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.shuaiqiu.fuckets100.data.ets100"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 26
