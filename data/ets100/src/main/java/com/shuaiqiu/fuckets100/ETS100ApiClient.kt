@@ -372,7 +372,9 @@ object ETS100ApiClient {
         /** 已用时长（秒） */
         val useTime: Int = 0,
         /** 作业所属状态（1 当前 / 2 历史 / 3 过期） */
-        val status: String = ""
+        val status: String = "",
+        /** 截止时间（列表接口 end_time 等字段原文，缺失为空） */
+        val endTime: String = ""
     )
 
     data class HomeworkContent(

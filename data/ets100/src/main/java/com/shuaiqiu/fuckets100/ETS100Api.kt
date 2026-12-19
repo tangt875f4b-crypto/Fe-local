@@ -439,6 +439,10 @@ internal suspend fun ets100GetHomeworkList(
                 val point = if (item.has("point") && !item.isNull("point")) item.optDouble("point", 0.0) else null
                 val useTime = item.optInt("use_time", 0)
                 val itemStatus = item.optString("status", status)
+                val endTime = listOf("end_time", "deadline", "close_time", "expire_time")
+                    .firstNotNullOfOrNull { key ->
+                        item.optString(key, "").takeIf { it.isNotBlank() && it != "0" }
+                    } ?: ""
 
                 // 解析 struct.contents 获取作业详情
                 val struct = item.optJSONObject("struct")
@@ -475,7 +479,8 @@ internal suspend fun ets100GetHomeworkList(
                     totalScore = totalScore,
                     point = point,
                     useTime = useTime,
-                    status = itemStatus
+                    status = itemStatus,
+                    endTime = endTime
                 ))
             }
 

@@ -49,6 +49,10 @@ import com.shuaiqiu.fuckets100.CloudHomeworkState
 import com.shuaiqiu.fuckets100.ETS100ApiClient
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -138,6 +142,7 @@ internal fun PaperListItem(
 ) {
     val localPreviewText = remember(paper) { paper.firstQuestionPreviewText() }
     var showMenu by remember { mutableStateOf(false) }
+    var branchesExpanded by remember { mutableStateOf(false) }
     val listNumber = if (isCloudMode) {
         paperIndex + 1
     } else {
@@ -352,8 +357,20 @@ internal fun PaperListItem(
                                             }
                                     }
                                     progressText?.let {
+                                        val percentText = if (progress.totalItems > 0) {
+                                            " · 完成 ${progress.doneItems * 100 / progress.totalItems}%"
+                                        } else {
+                                            ""
+                                        }
                                         Text(
-                                            text = it,
+                                            text = it + percentText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (homeworkInfo.endTime.isNotBlank()) {
+                                        Text(
+                                            text = "截止 ${formatDeadlineText(homeworkInfo.endTime)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -378,6 +395,18 @@ internal fun PaperListItem(
                 }
             }
 
+            val branchNames = packageProgress?.branches?.map { it.name }
+                ?: homeworkInfo?.contents?.map { it.groupName }?.filter { it.isNotBlank() }
+                ?: emptyList()
+            if (isCloudMode && branchNames.isNotEmpty() && !isLoading && !isFailed) {
+                IconButton(onClick = { branchesExpanded = !branchesExpanded }) {
+                    Icon(
+                        if (branchesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (branchesExpanded) "收起分支" else "展开分支",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             if (onExportSource != null) {
                 Box {
                     IconButton(onClick = { showMenu = true }) {
@@ -411,6 +440,76 @@ internal fun PaperListItem(
                 )
             }
         }
+        // 作业包展开：各分支明细（已下载显示进度，未下载只列分支名）
+        AnimatedVisibility(visible = branchesExpanded && isCloudMode) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 76.dp, end = 16.dp, bottom = 16.dp)
+            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(8.dp))
+                val branches = packageProgress?.branches.orEmpty()
+                if (branches.isNotEmpty()) {
+                    branches.forEach { branch ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = branch.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            val unit = if (branch.countedBySentence) "句" else "项"
+                            val scoreText = if (branch.maxScore > 0) {
+                                " · ${formatScoreText(branch.awardedScore)}/${formatScoreText(branch.maxScore)}分"
+                            } else {
+                                ""
+                            }
+                            Text(
+                                text = "${branch.doneItems}/${branch.totalItems}$unit$scoreText",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (branch.isDone) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+                } else {
+                    homeworkInfo?.contents.orEmpty().forEach { content ->
+                        Text(
+                            text = content.groupName.ifBlank { "分支" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+                    Text(
+                        text = "下载后显示每支进度",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
+}
+
+/** 截止时间原文格式化：纯数字按秒级时间戳，其余原样显示。 */
+private fun formatDeadlineText(raw: String): String {
+    val seconds = raw.toLongOrNull() ?: return raw
+    val millis = if (seconds > 10_000_000_000L) seconds else seconds * 1000
+    return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+        .format(java.util.Date(millis))
 }
 
