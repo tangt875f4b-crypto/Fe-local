@@ -364,11 +364,3 @@ internal fun ErrorCard(message: String, actionLabel: String, onAction: () -> Uni
     }
 }
 
-internal fun formatScore(value: Double): String {
-    val rounded = value.roundToInt().toDouble()
-    return if (kotlin.math.abs(value - rounded) < 0.0001) {
-        rounded.toLong().toString()
-    } else {
-        String.format(Locale.US, "%.2f", value)
-    }
-}
