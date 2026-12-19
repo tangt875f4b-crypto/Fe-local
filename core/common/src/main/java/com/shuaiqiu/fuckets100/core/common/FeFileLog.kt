@@ -15,7 +15,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 自动完成的文件日志：跑作业时攒行，跑完写进 Download/feb/。
+ * 自动完成的文件日志：跑作业时攒行，跑完写进 Download/etslocat/<日期>/。
+ * 旧版写在 Download/feb/，诊断打包时新旧都收，这里只写新位置。
  *
  * 注意：这里只写调用方传来的行，调用方传响应体时沿用现有诊断口径
  * （响应体不含 token）；任何 token 值都绝不能传进来。
@@ -72,7 +73,7 @@ object FeFileLog {
         }
     }
 
-    /** 把缓冲的行写进 Download/feb/（一份带时间戳 + 一份 fe-latest.log 覆盖）。 */
+    /** 把缓冲的行写进 Download/etslocat/<日期>/（一份带时间戳 + 一份 fe-latest.log 覆盖）。 */
     suspend fun flush(context: Context) {
         withContext(Dispatchers.IO) {
             runCatching { writeFiles(context) }.onFailure {
@@ -89,7 +90,8 @@ object FeFileLog {
         }
         val bytes = (snapshot.joinToString("\n") + "\n").toByteArray(Charsets.UTF_8)
         val resolver = context.contentResolver
-        val dir = Environment.DIRECTORY_DOWNLOADS + "/feb"
+        val dateDir = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
+        val dir = Environment.DIRECTORY_DOWNLOADS + "/etslocat/" + dateDir
         // 一次跑一份：fe-yyyy-MM-dd-HHmmss.log
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileNameFormat.get()!!.format(Date()))
@@ -100,7 +102,7 @@ object FeFileLog {
             resolver.openOutputStream(uri)?.use { it.write(bytes) }
         }
         // fe-latest.log：有就覆盖，没有就新建
-        val latestUri = findLatestUri(resolver)
+        val latestUri = findLatestUri(resolver, dir)
             ?: resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, LATEST_NAME)
                 put(MediaStore.Downloads.MIME_TYPE, "text/plain")
@@ -111,10 +113,11 @@ object FeFileLog {
         }
     }
 
-    private fun findLatestUri(resolver: android.content.ContentResolver): Uri? {
+    private fun findLatestUri(resolver: android.content.ContentResolver, dir: String): Uri? {
         val projection = arrayOf(MediaStore.Downloads._ID)
-        val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ?"
-        val selectionArgs = arrayOf(LATEST_NAME)
+        val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ? AND " +
+            "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
+        val selectionArgs = arrayOf(LATEST_NAME, "$dir%")
         resolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
             projection,

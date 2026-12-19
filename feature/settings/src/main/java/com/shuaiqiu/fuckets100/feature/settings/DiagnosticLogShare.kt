@@ -21,7 +21,7 @@ import java.util.zip.ZipOutputStream
 /**
  * 一键发诊断日志：把 Fe 能访问到的全部诊断材料一次打齐，弹系统分享面板。
  *
- * 收集范围：Download/feb/ 全部日志、应用内部/外部存储里的文本类文件
+ * 收集范围：Download/etslocat/ 与旧 Download/feb/ 全部日志、应用内部/外部存储里的文本类文件
  * （日志、自动完成历史、云端作业缓存的 content.json/res.json 等结构留痕）、
  * 本应用 logcat、环境信息（版本/设备/登录状态/root/e听说版本）。
  * 不收集 shared_prefs 与数据库（里面有 token/密码）；所有文本打包前脱敏。
@@ -52,7 +52,8 @@ object DiagnosticLogShare {
         val result = withContext(Dispatchers.IO) {
             runCatching { buildZip(context, etsLoggedIn, etsAccountLabel) }
         }
-        result.onSuccess { (uri, febCount) ->
+        result.onSuccess { (uri, febCount, pathLabel) ->
+            Toast.makeText(context, "诊断包已生成：$pathLabel", Toast.LENGTH_LONG).show()
             if (febCount == 0) {
                 Toast.makeText(
                     context,
@@ -78,14 +79,14 @@ object DiagnosticLogShare {
         }
     }
 
-    /** 返回 zip 的 Uri 与 feb 日志份数。优先存 Download，失败退回应用缓存。 */
+    /** 返回 zip 的 Uri、feb 日志份数与实际存放路径。优先 Download/etslocat/<日期>/。 */
     private fun buildZip(
         context: Context,
         etsLoggedIn: Boolean,
         etsAccountLabel: String?,
-    ): Pair<Uri, Int> {
+    ): Triple<Uri, Int, String> {
         val candidates = collectCandidates(context)
-        val febCount = candidates.count { it.zipPath.startsWith("feb/") }
+        val febCount = candidates.count { it.zipPath.startsWith("etslocat/") || it.zipPath.startsWith("feb/") }
 
         // 最新优先，30MB 上限内尽量全收；环境与清单最后单独写入不占名额
         val included = ArrayList<Candidate>()
@@ -123,12 +124,16 @@ object DiagnosticLogShare {
             }
         }
 
-        // 首选 Download/（用户能在文件管理里找到同一份）
+        val dateDir = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
+        // 首选 Download/etslocat/<日期>/（没有会自动创建）
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, zipName)
                 put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(
+                    MediaStore.Downloads.RELATIVE_PATH,
+                    "${Environment.DIRECTORY_DOWNLOADS}/etslocat/$dateDir",
+                )
             }
             val uri = context.contentResolver.insert(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI,
@@ -139,12 +144,14 @@ object DiagnosticLogShare {
                     context.contentResolver.openOutputStream(uri)?.use(writeZip)
                         ?: error("openOutputStream 返回空")
                 }.isSuccess
-                if (ok) return uri to febCount
+                if (ok) return Triple(uri, febCount, "Download/etslocat/$dateDir/$zipName")
                 runCatching { context.contentResolver.delete(uri, null, null) }
             }
         }
-        // 退回应用缓存 + FileProvider 分享
-        val dir = File(context.cacheDir, "diagnostic").apply { mkdirs() }
+        // 回落应用外部存储 etslocat/<日期>/ + FileProvider 分享，界面提示实际路径
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: context.cacheDir
+        val dir = File(base, "etslocat/$dateDir").apply { mkdirs() }
         val file = File(dir, zipName)
         file.outputStream().use(writeZip)
         val uri = FileProvider.getUriForFile(
@@ -152,13 +159,13 @@ object DiagnosticLogShare {
             "${context.packageName}.fileprovider",
             file,
         )
-        return uri to febCount
+        return Triple(uri, febCount, file.absolutePath)
     }
 
     private fun collectCandidates(context: Context): List<Candidate> {
         val result = ArrayList<Candidate>()
 
-        // 1) Download/feb/ 全部日志（MediaStore 查询，本应用写入的都可读）
+        // 1) Download/etslocat/<日期>/ 与旧 Download/feb/ 全部日志（新旧都收）
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
                 val projection = arrayOf(
@@ -166,9 +173,14 @@ object DiagnosticLogShare {
                     MediaStore.Downloads.DISPLAY_NAME,
                     MediaStore.Downloads.SIZE,
                     MediaStore.Downloads.DATE_MODIFIED,
+                    MediaStore.Downloads.RELATIVE_PATH,
                 )
-                val selection = "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
-                val args = arrayOf("${Environment.DIRECTORY_DOWNLOADS}/feb%")
+                val selection = "${MediaStore.Downloads.RELATIVE_PATH} LIKE ? OR " +
+                    "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?"
+                val args = arrayOf(
+                    "${Environment.DIRECTORY_DOWNLOADS}/etslocat%",
+                    "${Environment.DIRECTORY_DOWNLOADS}/feb%",
+                )
                 context.contentResolver.query(
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                     projection,
@@ -179,7 +191,11 @@ object DiagnosticLogShare {
                     val usedNames = HashSet<String>()
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(0)
-                        var name = cursor.getString(1) ?: "fe-$id.log"
+                        val displayName = cursor.getString(1) ?: "fe-$id.log"
+                        val relativeDir = (cursor.getString(4) ?: "")
+                            .removePrefix("${Environment.DIRECTORY_DOWNLOADS}/")
+                            .trimEnd('/')
+                        var name = if (relativeDir.isBlank()) displayName else "$relativeDir/$displayName"
                         if (!usedNames.add(name)) name = "$id-$name"
                         val uri = Uri.withAppendedPath(
                             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
@@ -187,8 +203,8 @@ object DiagnosticLogShare {
                         )
                         result.add(
                             Candidate(
-                                zipPath = "feb/$name",
-                                source = "Download/feb/$name",
+                                zipPath = name,
+                                source = "Download/$name",
                                 size = cursor.getLong(2),
                                 modified = cursor.getLong(3) * 1000,
                                 read = {
