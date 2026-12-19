@@ -3,6 +3,16 @@
 > **用途声明：本工具按作者声明仅供学习交流、复习核对使用，不要用于正式考试作弊。**
 > 本文件只记录“如何把官方 2.3.6 改成本地版”的盘点与改动方案，不提供考试作弊的操作指南。
 
+
+## 发布规则（每次出包必做）
+
+- 每次出包递增版本号：`app/build.gradle.kts` 的 `versionName` 补丁号 +1
+  （如 2.3.7-local → 2.3.8-local），`versionCode` +1。
+- 同步更新 `scripts/architecture/check_compatibility.py` 里锁定的
+  versionName/versionCode 字符串，以及关于页等硬编码版本文案；
+  诊断包 environment 与关于页的动态版本显示以 PackageInfo 为准，会自动跟随。
+- 当前版本：2.3.7-local / versionCode 31（2026-12-19，作业包三分区格式）。
+
 ## 0. 状态总览（请先读这段）
 
 - **底子**：`laststudio/Fuck_ets100` 分支 `archive/source-2.3.6`，commit
