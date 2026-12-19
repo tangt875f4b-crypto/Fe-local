@@ -8,6 +8,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +33,8 @@ fun SettingsScreen(
     avatar: @Composable () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     ExpressiveScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -143,7 +147,25 @@ fun SettingsScreen(
                     {
                         SettingsSegmentedItem(
                             index = 0,
-                            count = 1,
+                            count = 2,
+                            icon = Icons.Default.BugReport,
+                            title = "一键发诊断日志",
+                            supportingText = "打包全部日志与状态，分享给 Muse 诊断",
+                            onClick = {
+                                scope.launch {
+                                    DiagnosticLogShare.share(
+                                        context,
+                                        etsLoggedIn,
+                                        etsAccountLabel,
+                                    )
+                                }
+                            },
+                        )
+                    },
+                    {
+                        SettingsSegmentedItem(
+                            index = 1,
+                            count = 2,
                             icon = Icons.Default.Info,
                             title = "关于 Fe",
                             supportingText = "应用信息与致谢",
