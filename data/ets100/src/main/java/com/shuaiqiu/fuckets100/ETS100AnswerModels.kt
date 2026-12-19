@@ -13,6 +13,11 @@ internal val categoryMap = mapOf(
 /**
  * [ETS100AnswerReader] 内部解析辅助模型与文本清理工具。
  */
+private val PARAGRAPH_BREAK_REGEX = Regex("</p>\\s*<p[^>]*>", RegexOption.IGNORE_CASE)
+private val LINE_BREAK_REGEX = Regex("<br\\s*/?>|</br>|</p>|<p[^>]*>", RegexOption.IGNORE_CASE)
+private val HTML_TAG_REGEX = Regex("<[^>]+>")
+private val CJK_REGEX = Regex("[\\u4e00-\\u9fff]")
+
 internal data class ResourceScanCache(
     val mode: ActivationMode,
     val createdAtMs: Long,
@@ -125,9 +130,9 @@ internal fun cleanDisplayText(text: String, splitPipes: Boolean): String {
     if (text.isEmpty()) return ""
     val pipeNormalized = if (splitPipes) text.replace("|", "\n") else text
     return pipeNormalized
-        .replace(Regex("</p>\\s*<p[^>]*>", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("<br\\s*/?>|</br>|</p>|<p[^>]*>", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("<[^>]+>"), "")            // 移除其他 HTML 标签
+        .replace(PARAGRAPH_BREAK_REGEX, "\n")
+        .replace(LINE_BREAK_REGEX, "\n")
+        .replace(HTML_TAG_REGEX, "")            // 移除其他 HTML 标签
         .replace("\u200B", "")                    // 移除零宽空格
         .lines()
         .map { it.trim() }
@@ -150,7 +155,7 @@ internal fun sortQuestionsByOfficialOrder(questions: List<ETS100AnswerReader.Que
  * 喵~ 用于广东初中区分听选信息和提问喵！
  */
 internal fun containsChinese(text: String): Boolean {
-    return text.contains(Regex("[\\u4e00-\\u9fff]"))
+    return text.contains(CJK_REGEX)
 }
 
 internal fun getTypeName(category: String): String {

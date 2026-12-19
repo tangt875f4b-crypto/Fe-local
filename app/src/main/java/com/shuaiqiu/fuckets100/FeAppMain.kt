@@ -10,6 +10,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -74,7 +75,7 @@ fun FeAppMain(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val feAccountState by accountManager.gateState.collectAsState()
+    val feAccountState by accountManager.gateState.collectAsStateWithLifecycle()
     // 跳过 LastStudio 登录后，云端能力直接依赖 E听说账号登录状态。
     // Token 被作废 / 重新登录时由 ETS100AuthManager 通知，避免 UI 一直停留在旧状态。
     var etsLoggedIn by remember { mutableStateOf(ETS100AuthManager.isLoggedIn(context)) }

@@ -11,6 +11,7 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
+import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 
@@ -29,7 +30,7 @@ object FeFileLog {
     private const val MAX_LINES = 1000
 
     private val lock = Any()
-    private val lines = ArrayList<String>()
+    private val lines = ArrayDeque<String>()
     private val timeFormat = ThreadLocal.withInitial {
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
     }
@@ -42,8 +43,8 @@ object FeFileLog {
     /** 追加一行（带时间戳）。只传已脱敏的行，绝不能传 token 值。 */
     fun line(text: String) {
         synchronized(lock) {
-            if (lines.size >= MAX_LINES) lines.removeAt(0)
-            lines.add("[${stamp()}] $text")
+            if (lines.size >= MAX_LINES) lines.pollFirst()
+            lines.addLast("[${stamp()}] $text")
         }
     }
 
@@ -51,7 +52,7 @@ object FeFileLog {
     fun begin(homeworkId: String, homeworkName: String) {
         synchronized(lock) {
             lines.clear()
-            lines.add("[${stamp()}] 自动完成开始：作业 $homeworkId $homeworkName")
+            lines.addLast("[${stamp()}] 自动完成开始：作业 $homeworkId $homeworkName")
         }
     }
 

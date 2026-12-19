@@ -23,6 +23,8 @@ import java.nio.file.Files
  * val files = reader.listFiles("/path/to/dir")
  * val content = reader.readFile("/path/to/file")
  */
+private val WHITESPACE_REGEX = "\\s+".toRegex()
+
 object ETS100FileReader {
 
     private const val TAG = "ETS100FileReader"
@@ -232,7 +234,7 @@ object ETS100FileReader {
                         val lines = output.trim().split("\n")
                         if (lines.isNotEmpty()) {
                             val line = lines[0].trim()
-                            val parts = line.split("\\s+".toRegex())
+                            val parts = line.split(WHITESPACE_REGEX)
                             Log.d(TAG, "║ ls -ld 解析 parts 数: ${parts.size}")
                             if (parts.size >= 8) {
                                 // parts[5]=月份, parts[6]=日期, parts[7]=时间或年份
@@ -350,7 +352,7 @@ object ETS100FileReader {
             for (line in lines) {
                 if (line.startsWith("total") || line.isBlank()) continue
 
-                val parts = line.trim().split("\\s+".toRegex())
+                val parts = line.trim().split(WHITESPACE_REGEX)
                 if (parts.size >= 8) {
                     val isDir = line.startsWith('d')
                     val name = parts[parts.size - 1]
@@ -468,7 +470,7 @@ object ETS100FileReader {
             for (line in lines) {
                 if (line.startsWith("total") || line.isBlank()) continue
 
-                val parts = line.trim().split("\\s+".toRegex())
+                val parts = line.trim().split(WHITESPACE_REGEX)
                 if (parts.size >= 8) {
                     val isDir = line.startsWith('d')
                     val name = parts[parts.size - 1]

@@ -11,13 +11,16 @@ import org.json.JSONObject
  * 仅作为 ETS100AnswerReader.parseContentJson() 里 native 路径失败/返回空时的兜底
  *（source=local-json-fallback）。
  */
+private val ETS_PREFIX_REGEX = Regex("^ets_th\\d+\\s*")
+private val HTML_TAG_STRIP_REGEX = Regex("<[^>]*>")
+
 internal object ETS100AnswerLocalJsonParser {
 
     private const val TAG = "ETS100AnswerReader"
 
 /** 去掉题干开头的 `ets_th{数字}` 前缀（如 `ets_th1 What ...`）。 */
 private fun stripEtsThPrefix(text: String): String =
-    text.replace(Regex("^ets_th\\d+\\s*"), "")
+    text.replace(ETS_PREFIX_REGEX, "")
 
 /**
  * 纯 Kotlin 本地解析：直接按 content.json 的 structure_type 解析，不调任何 .so。
@@ -362,6 +365,6 @@ internal fun applyResTemplateIfPossible(
 internal fun nativeOriginalContent(json: JSONObject): String? = json.optJSONObject("info")
     ?.optString("value", "")
     ?.takeIf { it.isNotBlank() }
-    ?.replace(Regex("<[^>]*>"), "")
+    ?.replace(HTML_TAG_STRIP_REGEX, "")
     ?.trim()
 }

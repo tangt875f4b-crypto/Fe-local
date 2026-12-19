@@ -9,6 +9,8 @@ import org.json.JSONObject
  *
  * 从 [ETS100AnswerReader] 中抽出，保持既有行为不变。
  */
+private val ST_ID_REGEX = Regex("st(\\d+)")
+
 internal object ETS100AnswerLocalTemplate {
     private const val TAG = "ETS100AnswerReader"
 
@@ -255,7 +257,7 @@ internal object ETS100AnswerLocalTemplate {
 
     internal fun extractTemplateOrder(exam: JSONObject, fallback: Int): Int {
         val examId = exam.optString("exam_id", "")
-        Regex("st(\\d+)").find(examId)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
+        ST_ID_REGEX.find(examId)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
         return fallback
     }
 
