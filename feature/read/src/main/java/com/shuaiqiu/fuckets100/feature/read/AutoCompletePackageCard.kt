@@ -222,9 +222,8 @@ internal fun PackageCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().combinedClickable(
-                    enabled = enabled,
                     onClick = { expanded = !expanded },
-                    onLongClick = { onLongPressGroup(group) },
+                    onLongClick = { if (enabled) onLongPressGroup(group) },
                 ),
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -194,7 +194,7 @@ fun AutoCompleteScreen(
                     history = state.history,
                     records = state.branchRecords,
                     selectedIds = state.selectedHomeworkIds,
-                    enabled = !state.isRunning,
+                    enabled = !state.isRunning && state.section != HomeworkSection.HISTORY,
                     onToggleBranch = { viewModel.selectHomework(cloudHomeworkIdentity(it)) },
                     onLongPressGroup = { group ->
                         multiSelect = true
