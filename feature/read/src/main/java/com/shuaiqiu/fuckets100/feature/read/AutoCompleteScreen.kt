@@ -321,7 +321,7 @@ private fun TargetCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewMo
                     onClick = {
                         customText.toIntOrNull()?.let { viewModel.setTargetRatio(it / 100f) }
                     },
-                    enabled = !state.isRunning && customText.toIntOrNull() in 30..95,
+                    enabled = !state.isRunning && (customText.toIntOrNull() ?: 0) in 30..95,
                 ) { Text("应用") }
             }
             Text(
