@@ -22,10 +22,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 官方三分区：待完成(status=1) / 待补交(status=3 过期) / 历史记录(status=2)。 */
+/** 官方三分区：当前作业(status=1 未截止) / 待补交作业(status=3 已过期) / 历史记录(status=2)。 */
 enum class HomeworkSection(val status: String, val label: String) {
-    TODO(CloudHomeworkState.STATUS_CURRENT, "待完成"),
-    MAKEUP(CloudHomeworkState.STATUS_EXPIRED, "待补交"),
+    TODO(CloudHomeworkState.STATUS_CURRENT, "当前作业"),
+    MAKEUP(CloudHomeworkState.STATUS_EXPIRED, "待补交作业"),
     HISTORY(CloudHomeworkState.STATUS_HISTORY, "历史记录"),
 }
 
