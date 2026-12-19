@@ -166,6 +166,7 @@ fun AutoCompleteScreen(
                     group = group,
                     section = state.section,
                     history = state.history,
+                    records = state.branchRecords,
                     selectedIds = state.selectedHomeworkIds,
                     enabled = !state.isRunning,
                     onToggleBranch = { viewModel.selectHomework(cloudHomeworkIdentity(it)) },

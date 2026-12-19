@@ -75,31 +75,48 @@ internal fun groupPackages(
     )
 }
 
-/** 分支已得分数：列表 point 与本地历史官方回读取大者（列表 point 常为 0 而回读已落账）。 */
+/**
+ * 分支已得分数：服务器回读（info point）优先，其次列表 point，
+ * 最后本地历史官方回读（列表 point 常为 0 而实际已落账，如 Words 95）。
+ * 三者都拿不到返回 null，界面显示未知，不猜测。
+ */
 private fun branchPoint(
     homework: ETS100ApiClient.HomeworkInfo,
     history: List<AutoRunResult>,
-): Double {
-    val fromHistory = history.firstOrNull { it.homeworkId == homework.id }
-        ?.officialPoint ?: 0.0
-    return maxOf(homework.point ?: 0.0, fromHistory)
+    records: Map<String, BranchRecord>,
+): Double? {
+    records[homework.id]?.point?.let { return it }
+    homework.point?.takeIf { it > 0.0 }?.let { return it }
+    return history.firstOrNull { it.homeworkId == homework.id }?.officialPoint
 }
 
 private fun branchDone(
     homework: ETS100ApiClient.HomeworkInfo,
     history: List<AutoRunResult>,
-): Boolean = branchPoint(homework, history) > 0.0 || (homework.completeRate ?: 0.0) >= 1.0
+    records: Map<String, BranchRecord>,
+): Boolean {
+    val record = records[homework.id]
+    if (record != null) {
+        return (record.point ?: 0.0) > 0.0 ||
+            (record.completeRate ?: 0.0) >= 1.0 ||
+            !record.submitTime.isNullOrBlank()
+    }
+    return (branchPoint(homework, history, records) ?: 0.0) > 0.0 ||
+        (homework.completeRate ?: 0.0) >= 1.0
+}
 
 /** 包完成度：服务器 complete 优先（多分支取均值口径外用完成分支占比，与官方 1/3=33% 一致）。 */
 private fun packageCompleteRate(
     group: PackageGroup,
     history: List<AutoRunResult>,
+    records: Map<String, BranchRecord>,
 ): Float {
     if (group.branches.size > 1) {
-        return group.branches.count { branchDone(it, history) }.toFloat() / group.branches.size
+        return group.branches.count { branchDone(it, history, records) }.toFloat() / group.branches.size
     }
     val only = group.branches.firstOrNull() ?: return 0f
-    return (only.completeRate ?: if (branchDone(only, history)) 1.0 else 0.0).toFloat()
+    val serverRate = records[only.id]?.completeRate ?: only.completeRate
+    return (serverRate ?: if (branchDone(only, history, records)) 1.0 else 0.0).toFloat()
 }
 
 private fun deadlineText(endTime: String): String {
@@ -131,12 +148,13 @@ internal fun PackageCard(
     group: PackageGroup,
     section: HomeworkSection,
     history: List<AutoRunResult>,
+    records: Map<String, BranchRecord>,
     selectedIds: Set<String>,
     enabled: Boolean,
     onToggleBranch: (ETS100ApiClient.HomeworkInfo) -> Unit,
 ) {
     var expanded by remember(group.key) { mutableStateOf(group.branches.size <= 3) }
-    val rate = packageCompleteRate(group, history)
+    val rate = packageCompleteRate(group, history, records)
     val accent = when (section) {
         HomeworkSection.TODO -> Color(0xFF1E88E5)
         HomeworkSection.MAKEUP -> Color(0xFFFB8C00)
@@ -210,8 +228,8 @@ internal fun PackageCard(
             }
             if (expanded) {
                 group.branches.forEach { branch ->
-                    val point = branchPoint(branch, history)
-                    val done = branchDone(branch, history)
+                    val point = branchPoint(branch, history, records)
+                    val done = branchDone(branch, history, records)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
@@ -249,8 +267,11 @@ internal fun PackageCard(
                         }
                         Text(
                             when {
-                                point > 0 -> "${formatScore(point)} 分"
+                                point != null && point > 0 -> "${formatScore(point)} 分"
                                 done -> "已完成"
+                                point == null && records[branch.id] == null &&
+                                    (section == HomeworkSection.TODO ||
+                                        section == HomeworkSection.MAKEUP) -> "记录未知"
                                 else -> "未完成"
                             },
                             style = MaterialTheme.typography.bodySmall,

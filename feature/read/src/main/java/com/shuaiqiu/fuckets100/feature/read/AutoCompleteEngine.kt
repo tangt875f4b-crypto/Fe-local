@@ -390,6 +390,7 @@ internal class AutoCompleteEngine(
         // set_id / resource_id / seq_id 空串 / use_time / is_confirm_commit /
         // parent_account_id），不再盲改；把本次提交参数写进日志，供下轮定位。
         FeFileLog.line("提交作业：homework_id=$homeworkIdValue，set_id=$actualSetId，resource_id=$resourceId，use_time=${finalUseTime}秒，seq_id=空")
+        var submitError: String? = null
         runCatching {
             callWithTokenRefresh(session) { token ->
                 ETS100ApiClient.submitHomework(
@@ -406,6 +407,7 @@ internal class AutoCompleteEngine(
                 )
             }.getOrThrow()
         }.onFailure {
+            submitError = it.message
             Log.w("AutoCompleteEngine", "提交作业失败（作业可能保持未完成）: ${it.message}")
             FeFileLog.line("提交作业失败（作业可能保持未完成）: ${it.message}")
         }
@@ -438,6 +440,13 @@ internal class AutoCompleteEngine(
             )
         }
 
+        // submit 被服务器拒绝且回读未落账（如过期作业补交被拒）：明确报错，
+        // 返回码/msg 已记 etslocat 日志，不假装成功。回读已落账（如 Words
+        // submit 91002 但 point=95）则按落账成功处理。
+        if (submitError != null && (officialPoint == null || officialPoint <= 0.0)) {
+            FeFileLog.line("提交被拒且回读未落账：$submitError")
+            throw IllegalStateException("服务器拒绝提交且未落账：$submitError")
+        }
         val completedAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date())
         onStage(stage(7, 100, label = "作业自动完成已顺利完成并提交成功！", totalQuestions = questions.size))
         FeFileLog.line("完成：上报 ${reportedScore}/${paperTotal} 分，云端回读 ${officialPoint} 分，用时 ${readback.useTime ?: finalUseTime} 秒，submit_time=${readback.submitTime?.ifBlank { "空（未提交或未落账）" } ?: "空（未提交或未落账）"}")

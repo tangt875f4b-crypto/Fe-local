@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shuaiqiu.fuckets100.CloudHomeworkState
 import com.shuaiqiu.fuckets100.ETS100ApiClient
+import com.shuaiqiu.fuckets100.ETS100AuthManager
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import com.shuaiqiu.fuckets100.FeAccountManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,6 +31,13 @@ enum class HomeworkSection(val status: String, val label: String) {
     HISTORY(CloudHomeworkState.STATUS_HISTORY, "历史记录"),
 }
 
+/** 服务器真实完成记录（m/homework/info 回读；拿不到时 point=null 显示未知）。 */
+data class BranchRecord(
+    val point: Double?,
+    val completeRate: Double?,
+    val submitTime: String?,
+)
+
 data class AutoCompleteUiState(
     val status: String = CloudHomeworkState.STATUS_CURRENT,
     val section: HomeworkSection = HomeworkSection.TODO,
@@ -52,6 +61,8 @@ data class AutoCompleteUiState(
     val result: AutoRunResult? = null,
     val error: String? = null,
     val history: List<AutoRunResult> = emptyList(),
+    /** 分支 id -> 服务器回读记录（当前作业/待补交作业） */
+    val branchRecords: Map<String, BranchRecord> = emptyMap(),
 ) {
     val selectedHomework: ETS100ApiClient.HomeworkInfo?
         get() = homeworks.firstOrNull { cloudHomeworkIdentity(it) == selectedHomeworkId }
@@ -162,6 +173,7 @@ class AutoCompleteViewModel @Inject constructor(
                         tokenExpired = false,
                     )
                 }
+                loadBranchRecords(bySection)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -169,6 +181,51 @@ class AutoCompleteViewModel @Inject constructor(
                     it.copy(isLoading = false, listError = e.message ?: "加载作业列表失败")
                 }
             }
+        }
+    }
+
+    /**
+     * 当前作业 + 待补交作业分支的服务器真实完成记录：逐个 m/homework/info 回读
+     * point / total_complete / submit_time。失败记 etslocat 日志，界面显示未知，
+     * 不用本地历史猜测。数量上限 80，避免待补交很多时请求爆炸。
+     */
+    private suspend fun loadBranchRecords(
+        bySection: Map<String, List<ETS100ApiClient.HomeworkInfo>>,
+    ) {
+        val token = ETS100AuthManager.getToken(context).orEmpty()
+        val parentId = ETS100AuthManager.getParentAccountId(context).orEmpty()
+        if (token.isBlank()) return
+        val targets = (bySection[HomeworkSection.TODO.status].orEmpty() +
+            bySection[HomeworkSection.MAKEUP.status].orEmpty())
+            .distinctBy { it.id }
+            .take(80)
+        val records = LinkedHashMap<String, BranchRecord>()
+        for (homework in targets) {
+            val body = ETS100ApiClient.getHomeworkInfo(
+                token = token,
+                homeworkId = homework.id,
+                resourceId = homework.resourceId,
+                parentAccountId = parentId,
+            ).getOrNull()
+            if (body == null) {
+                FeFileLog.line("完成记录回读失败：作业 ${homework.id} ${homework.name}，界面显示未知")
+                continue
+            }
+            fun num(key: String): Double? =
+                if (body.has(key) && !body.isNull(key)) {
+                    body.optDouble(key, Double.NaN).takeIf { !it.isNaN() }
+                } else {
+                    null
+                }
+            val complete = num("total_complete") ?: num("complete")
+            records[homework.id] = BranchRecord(
+                point = num("point"),
+                completeRate = complete?.let { if (it > 1.0) it / 100.0 else it },
+                submitTime = body.optString("submit_time").takeIf { it.isNotBlank() },
+            )
+        }
+        if (records.isNotEmpty()) {
+            _uiState.update { it.copy(branchRecords = it.branchRecords + records) }
         }
     }
 
