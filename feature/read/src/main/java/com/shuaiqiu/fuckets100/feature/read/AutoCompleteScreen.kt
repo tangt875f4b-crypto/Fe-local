@@ -35,7 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +64,7 @@ fun AutoCompleteScreen(
     onOpenCloudLogin: () -> Unit = {},
     viewModel: AutoCompleteViewModel = hiltViewModel(),
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(accountOnline) {
         if (accountOnline) viewModel.loadHomeworks(true)
@@ -90,6 +91,13 @@ fun AutoCompleteScreen(
             )
         },
     ) { padding ->
+        // 分组只随作业列表变化重算，避免每次重组（跑作业进度更新）重复 groupBy。
+        val groups = remember(state.homeworks) { groupPackages(state.homeworks) }
+        val sectionCounts = remember(state.homeworksBySection) {
+            HomeworkSection.entries.associateWith { section ->
+                groupPackages(state.homeworksBySection[section.status].orEmpty()).size
+            }
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -101,9 +109,7 @@ fun AutoCompleteScreen(
                 // 官方三分区：待完成 / 待补交 / 历史记录，徽标为作业集（包）数量
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HomeworkSection.entries.forEach { section ->
-                        val count = groupPackages(
-                            state.homeworksBySection[section.status].orEmpty()
-                        ).size
+                        val count = sectionCounts[section] ?: 0
                         FeFilterChip(
                             selected = state.section == section,
                             onClick = { viewModel.selectSection(section, accountOnline) },
@@ -161,7 +167,7 @@ fun AutoCompleteScreen(
                 }
             }
 
-            items(groupPackages(state.homeworks), key = { it.key }) { group ->
+            items(groups, key = { it.key }) { group ->
                 PackageCard(
                     group = group,
                     section = state.section,
@@ -192,7 +198,7 @@ fun AutoCompleteScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                items(state.history) { result ->
+                items(state.history, key = { "${it.homeworkId}-${it.completedAt}" }) { result ->
                     HistoryRow(result)
                 }
             }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 data class GeneralSettingsUiState(
     val compactAnswerDisplay: Boolean,
     val skipCloudReadWarning: Boolean,
+    val dailyAutoEnabled: Boolean,
 )
 
 @HiltViewModel
@@ -20,6 +21,7 @@ class GeneralSettingsViewModel @Inject constructor() : ViewModel() {
         GeneralSettingsUiState(
             compactAnswerDisplay = SettingsManager.getCompactAnswerDisplay(),
             skipCloudReadWarning = SettingsManager.getSkipCloudReadWarning(),
+            dailyAutoEnabled = SettingsManager.getDailyAutoEnabled(),
         ),
     )
     val uiState: StateFlow<GeneralSettingsUiState> = _uiState.asStateFlow()
@@ -32,5 +34,10 @@ class GeneralSettingsViewModel @Inject constructor() : ViewModel() {
     fun setSkipCloudReadWarning(enabled: Boolean) {
         SettingsManager.saveSkipCloudReadWarning(enabled)
         _uiState.update { it.copy(skipCloudReadWarning = enabled) }
+    }
+
+    fun setDailyAutoEnabled(enabled: Boolean) {
+        SettingsManager.saveDailyAutoEnabled(enabled)
+        _uiState.update { it.copy(dailyAutoEnabled = enabled) }
     }
 }

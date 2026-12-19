@@ -21,6 +21,9 @@ object SettingsManager {
     private const val KEY_LOCAL_VERIFICATION_CODE = "local_verification_code"
     private const val KEY_COMPACT_ANSWER_DISPLAY = "compact_answer_display"
     private const val KEY_SKIP_CLOUD_READ_WARNING = "skip_cloud_read_warning"
+    private const val KEY_DAILY_AUTO_ENABLED = "daily_auto_enabled"
+    private const val KEY_DAILY_AUTO_TARGET_RATIO = "daily_auto_target_ratio"
+    private const val KEY_DAILY_AUTO_LAST_SUCCESS_DATE = "daily_auto_last_success_date"
     private const val KEY_LAST_SEEN_ANNOUNCEMENT = "last_seen_announcement_updated_at"
     private const val KEY_LAST_STUDIO_SKIPPED = "last_studio_skipped"
     
@@ -90,6 +93,31 @@ object SettingsManager {
     fun getSkipCloudReadWarning(): Boolean {
         return prefs.getBoolean(KEY_SKIP_CLOUD_READ_WARNING, false)
     }
+
+    /** 每日自动完成开关（默认关；仅云端模式下调度器才会真正排任务）。 */
+    fun saveDailyAutoEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_DAILY_AUTO_ENABLED, enabled) }
+    }
+
+    fun getDailyAutoEnabled(): Boolean =
+        prefs.getBoolean(KEY_DAILY_AUTO_ENABLED, false)
+
+    /** 每日自动目标分比例（0.30-0.95，默认 0.95，与手动跑默认一致）。 */
+    fun saveDailyAutoTargetRatio(ratio: Double) {
+        prefs.edit { putFloat(KEY_DAILY_AUTO_TARGET_RATIO, ratio.toFloat()) }
+    }
+
+    fun getDailyAutoTargetRatio(): Double =
+        prefs.getFloat(KEY_DAILY_AUTO_TARGET_RATIO, 0.95f).toDouble()
+            .coerceIn(0.30, 0.95)
+
+    /** 上次完整成功跑完的日期（yyyy-MM-dd），防同一天重复跑。 */
+    fun saveDailyAutoLastSuccessDate(date: String) {
+        prefs.edit { putString(KEY_DAILY_AUTO_LAST_SUCCESS_DATE, date) }
+    }
+
+    fun getDailyAutoLastSuccessDate(): String =
+        prefs.getString(KEY_DAILY_AUTO_LAST_SUCCESS_DATE, "").orEmpty()
 
     fun saveLegalAccepted(accepted: Boolean) {
         prefs.edit {

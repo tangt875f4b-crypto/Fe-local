@@ -1,5 +1,9 @@
 package com.shuaiqiu.fuckets100.feature.settings
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,9 +30,14 @@ import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
 @Composable
 fun GeneralSettingsScreen(
     onBack: () -> Unit,
+    onDailyAutoChanged: () -> Unit = {},
+    onDailyAutoRunNow: () -> Unit = {},
     viewModel: GeneralSettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* 没授权则通知静默丢弃、只剩日志，功能不受影响 */ }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     ExpressiveScaffold(
@@ -61,7 +70,7 @@ fun GeneralSettingsScreen(
                     {
                         ExpressiveSegmentedSwitchItem(
                             index = 0,
-                            count = 2,
+                            count = 3,
                             checked = uiState.compactAnswerDisplay,
                             onCheckedChange = viewModel::setCompactAnswerDisplay,
                             headlineContent = { Text("精简答案") },
@@ -72,7 +81,7 @@ fun GeneralSettingsScreen(
                     {
                         ExpressiveSegmentedSwitchItem(
                             index = 1,
-                            count = 2,
+                            count = 3,
                             checked = uiState.skipCloudReadWarning,
                             onCheckedChange = viewModel::setSkipCloudReadWarning,
                             headlineContent = { Text("跳过云端模式顶号警告") },
@@ -80,8 +89,36 @@ fun GeneralSettingsScreen(
                             leadingContent = { Icon(Icons.Default.Cloud, null, tint = MaterialTheme.colorScheme.primary) },
                         )
                     },
+                    {
+                        ExpressiveSegmentedSwitchItem(
+                            index = 2,
+                            count = 3,
+                            checked = uiState.dailyAutoEnabled,
+                            onCheckedChange = { enabled ->
+                                viewModel.setDailyAutoEnabled(enabled)
+                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    )
+                                }
+                                onDailyAutoChanged()
+                            },
+                            headlineContent = { Text("每日自动完成作业") },
+                            supportingContent = {
+                                Text("仅云端模式下每天晚上自动完成当前未完成作业；可能使 e听说退出登录")
+                            },
+                            leadingContent = { Icon(Icons.Default.Schedule, null, tint = MaterialTheme.colorScheme.primary) },
+                        )
+                    },
                 ),
             )
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = onDailyAutoRunNow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("立即运行一次每日自动（仅云端模式）")
+            }
             Spacer(Modifier.height(88.dp))
         }
     }

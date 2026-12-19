@@ -41,7 +41,9 @@ import com.shuaiqiu.fuckets100.feature.settings.DonateScreen
 import com.shuaiqiu.fuckets100.feature.settings.AboutScreen
 import com.shuaiqiu.fuckets100.ActivationMode
 import com.shuaiqiu.fuckets100.ChangyanWebLoginActivity
+import androidx.compose.ui.platform.LocalContext
 import com.shuaiqiu.fuckets100.feature.read.AnswerScreen
+import com.shuaiqiu.fuckets100.feature.read.DailyAutoScheduler
 import com.shuaiqiu.fuckets100.PredictiveBackAnimation
 import com.shuaiqiu.fuckets100.PredictiveBackExitDirection
 import com.shuaiqiu.fuckets100.SettingsManager
@@ -181,7 +183,14 @@ fun FeNavContainer(
                         },
                     )
                 }
-                entry<FeRoute.GeneralSettings> { GeneralSettingsScreen(onBack = navigator::pop) }
+                entry<FeRoute.GeneralSettings> {
+                    val context = LocalContext.current
+                    GeneralSettingsScreen(
+                        onBack = navigator::pop,
+                        onDailyAutoChanged = { DailyAutoScheduler.sync(context) },
+                        onDailyAutoRunNow = { DailyAutoScheduler.runNow(context) },
+                    )
+                }
                 entry<FeRoute.ThemeSettings> {
                     ThemeSettingsScreen(
                         onBack = navigator::pop,

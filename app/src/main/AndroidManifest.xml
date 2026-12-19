@@ -12,6 +12,8 @@
     <!-- 网络权限（用于检查更新等） -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 每日自动完成结果通知（运行时授权，没授则只有日志） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 仅声明需要读取版本信息的 ETS100 客户端，避免申请 QUERY_ALL_PACKAGES -->
     <queries>
@@ -32,6 +34,18 @@
         android:theme="@style/Theme.Fe">
 
         <!-- Fe 本地版：不含任何 LastStudio 合规 meta-data。 -->
+
+        <!-- WorkManager 改由 FeApplication 自定义初始化（HiltWorkerFactory） -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

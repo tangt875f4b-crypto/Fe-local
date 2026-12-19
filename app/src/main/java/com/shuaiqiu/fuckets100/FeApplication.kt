@@ -1,6 +1,9 @@
 package com.shuaiqiu.fuckets100
 
 import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import com.shuaiqiu.fuckets100.feature.read.DailyAutoScheduler
 import dagger.hilt.android.HiltAndroidApp
 import android.util.Log
 import com.shuaiqiu.fuckets100.core.common.AccountAccess
@@ -19,12 +22,19 @@ import rikka.sui.Sui
  * 负责初始化 Sui (Magisk 模块) 和 Shizuku
  */
 @HiltAndroidApp
-class FeApplication : Application() {
+class FeApplication : Application(), Configuration.Provider {
     @Inject lateinit var buildInfo: AppBuildInfo
     @Inject lateinit var accountAccess: AccountAccess
     @Inject lateinit var remoteConfigManager: RemoteConfigManager
     @Inject lateinit var legalAgreementRepository: LegalAgreementRepository
     @Inject lateinit var updateStatusRepository: AppUpdateStatusRepository
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    // WorkManager 自定义初始化（Hilt 注入 Worker），Manifest 已移除默认 initializer。
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
 
     // 应用范围的协程作用域
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -41,6 +51,9 @@ class FeApplication : Application() {
 
         // 初始化设置管理器
         SettingsManager.init(this)
+
+        // 每日自动完成（仅云端模式）：按开关与模式对齐周期任务。
+        DailyAutoScheduler.sync(this)
 
         // 答案解析授权改为设备内本地签发（见 LocalResolverAuthService），
         // 不再依赖 LastStudio 账号或远端 signingPublicKey。
