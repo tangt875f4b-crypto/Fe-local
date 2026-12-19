@@ -11,7 +11,7 @@
 - 同步更新 `scripts/architecture/check_compatibility.py` 里锁定的
   versionName/versionCode 字符串，以及关于页等硬编码版本文案；
   诊断包 environment 与关于页的动态版本显示以 PackageInfo 为准，会自动跟随。
-- 当前版本：2.3.7-local / versionCode 31（2026-12-19，作业包三分区格式）。
+- 当前版本：2.3.10-local / versionCode 34（2026-12-19，官方作业集格式+依赖回退 2.3.7 组）。
 
 ## 0. 状态总览（请先读这段）
 

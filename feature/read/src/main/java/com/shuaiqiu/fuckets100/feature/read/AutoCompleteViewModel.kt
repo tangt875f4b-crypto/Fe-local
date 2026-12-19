@@ -223,14 +223,20 @@ class AutoCompleteViewModel @Inject constructor(
             .take(80)
         val records = LinkedHashMap<String, BranchRecord>()
         for (homework in targets) {
-            val body = ETS100ApiClient.getHomeworkInfo(
+            val result = ETS100ApiClient.getHomeworkInfo(
                 token = token,
                 homeworkId = homework.id,
-                resourceId = homework.resourceId,
+                // 列表 resource_id 常为空，引擎回读用 "58" 兜底，这里保持一致
+                resourceId = homework.resourceId.ifBlank { "58" },
                 parentAccountId = parentId,
-            ).getOrNull()
+            )
+            val body = result.getOrNull()
             if (body == null) {
-                FeFileLog.line("完成记录回读失败：作业 ${homework.id} ${homework.name}，界面显示未知")
+                FeFileLog.line(
+                    "完成记录回读失败：作业 ${homework.id} ${homework.name} " +
+                        "resourceId=${homework.resourceId} parentIdBlank=${parentId.isBlank()} " +
+                        "原因=${result.exceptionOrNull()?.message}"
+                )
                 continue
             }
             fun num(key: String): Double? =

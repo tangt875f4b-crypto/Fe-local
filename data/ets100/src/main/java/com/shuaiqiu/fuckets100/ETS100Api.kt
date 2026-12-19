@@ -439,7 +439,12 @@ internal suspend fun ets100GetHomeworkList(
                 val point = if (item.has("point") && !item.isNull("point")) item.optDouble("point", 0.0) else null
                 val useTime = item.optInt("use_time", 0)
                 val itemStatus = item.optString("status", status)
-                val endTime = listOf("end_time", "deadline", "close_time", "expire_time")
+                val endTime = listOf(
+                    "end_time", "endtime", "endTime", "deadline", "deadline_time",
+                    "close_time", "expire_time", "expiretime", "finish_time",
+                    "homework_end_time", "due_time", "limit_time", "end_date",
+                    "overtime", "over_time", "stop_time",
+                )
                     .firstNotNullOfOrNull { key ->
                         item.optString(key, "").takeIf { it.isNotBlank() && it != "0" }
                     } ?: ""
@@ -475,11 +480,22 @@ internal suspend fun ets100GetHomeworkList(
                     }?.let { if (it > 1.0) it / 100.0 else it }?.coerceIn(0.0, 1.0)
                 val publishTime = firstField(
                     listOf(
-                        "publish_time", "release_time", "create_time", "created_at",
-                        "start_time", "assign_time", "send_time", "add_time",
+                        "publish_time", "publishtime", "publishTime", "release_time",
+                        "create_time", "created_at", "start_time", "assign_time",
+                        "send_time", "add_time", "begin_time", "open_time",
                     )
                 )
                 val rawKeys = item.keys().asSequence().joinToString(",")
+                // 时间类原始字段进 etslocat：截止/发布字段名未公开，靠它一轮定准
+                val timeFields = item.keys().asSequence()
+                    .filter { key ->
+                        listOf("time", "date", "end", "deadline", "expire", "publish", "create")
+                            .any { key.lowercase().contains(it) }
+                    }
+                    .joinToString(" ") { key -> "$key=${item.optString(key, "")}" }
+                com.shuaiqiu.fuckets100.core.common.FeFileLog.line(
+                    "作业时间字段 id=$homeworkId name=$name $timeFields keys=$rawKeys"
+                )
                 Log.i(
                     TAG,
                     "homework[$i] id=$homeworkId name=$name setId=$setId setType=$setType " +

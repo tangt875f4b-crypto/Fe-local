@@ -9,9 +9,7 @@ plugins {
 
 android {
     namespace = "com.shuaiqiu.fuckets100.feature.read"
-    compileSdk {
-        version = release(37) { minorApiLevel = 1 }
-    }
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 26
@@ -58,9 +56,7 @@ dependencies {
     implementation(libs.androidx.hilt.work)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.android)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material3.android)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zip4j)

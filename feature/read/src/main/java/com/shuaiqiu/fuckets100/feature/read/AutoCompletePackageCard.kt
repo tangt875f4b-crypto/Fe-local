@@ -3,28 +3,28 @@ package com.shuaiqiu.fuckets100.feature.read
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shuaiqiu.fuckets100.ETS100ApiClient
-import com.shuaiqiu.fuckets100.core.designsystem.FeBadge
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,45 +70,79 @@ private fun isWeeklyExam(homework: ETS100ApiClient.HomeworkInfo): Boolean =
 /**
  * 按作业集分组。优先级：
  * 1. 服务器父级字段 packageId/packageName（真实字段，拿到就用）；
- * 2. 启发式兜底：非周测分支按相同截止时间归入同一「X月X日练习集」，
- *    日期取分支名里的日期前缀（如「12月18日模拟选题」），没有日期前缀时
- *    取发布时间日期；周测/模拟试题独立成集。
- * 启发式风险：同截止时间的多个独立练习集会被并成一组；服务器下发父级
- * 字段后自动走第 1 条，不再受此影响。列表项原始键名已记入 etslocat 日志。
- * 排序：日期倒序（发布时间/名称日期/截止时间取最大），最近的练习集在最前。
+ * 2. 日期归组：非周测分支按截止日/发布日/名称日期归入同一「X月X日练习集」
+ *    （只取日期不取时刻，分支截止时刻不同也能合）；
+ * 3. 无日期分支就近归组：官方列表里同一练习集分支相邻排列，无日期分支
+ *    （如 Reading/Words）归入距离最近的带日期非周测分支所在组；
+ * 4. 周测/模拟试题独立成集；全无日期时每项自成一组，不编造。
+ * 风险：同日多个独立练习集会被并成一组；服务器下发父级字段后自动走第 1 条。
+ * 列表原始键名与时间字段已记入 etslocat 日志，下次诊断可换真实字段。
+ * 排序：日期倒序，最近的练习集在最前。
  */
+private fun dayKeyOf(homework: ETS100ApiClient.HomeworkInfo): String {
+    val end = timeMillis(homework.endTime)
+    if (end > 0) return "day:" + SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date(end))
+    val publish = timeMillis(homework.publishTime)
+    if (publish > 0) return "day:" + SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date(publish))
+    val nameDate = dateLabelOf(homework.name)
+    if (nameDate.isNotBlank()) return "nameday:$nameDate"
+    return ""
+}
+
 internal fun groupPackages(
     homeworks: List<ETS100ApiClient.HomeworkInfo>,
 ): List<PackageGroup> {
-    val grouped = homeworks.groupBy { homework ->
-        when {
+    val dayKeys = homeworks.map { dayKeyOf(it) }
+    fun resolvedKey(index: Int): String {
+        val homework = homeworks[index]
+        return when {
             homework.packageId.isNotBlank() -> "pkg:${homework.packageId}"
-            homework.packageName.isNotBlank() -> "name:${homework.packageName}|${homework.endTime}"
+            homework.packageName.isNotBlank() -> "name:${homework.packageName}"
             isWeeklyExam(homework) -> "single:${cloudHomeworkIdentity(homework)}"
-            homework.endTime.isNotBlank() -> "daily:${homework.endTime}"
-            else -> "single:${cloudHomeworkIdentity(homework)}"
+            dayKeys[index].isNotBlank() -> dayKeys[index]
+            else -> {
+                // 无日期分支就近归组（不跨周测）：找距离最近的带日期非周测邻居
+                var best = -1
+                var bestDistance = Int.MAX_VALUE
+                for (j in homeworks.indices) {
+                    if (j == index || dayKeys[j].isBlank() || isWeeklyExam(homeworks[j])) continue
+                    if (homeworks[j].packageId.isNotBlank() || homeworks[j].packageName.isNotBlank()) continue
+                    val distance = kotlin.math.abs(j - index)
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        best = j
+                    }
+                }
+                if (best >= 0) dayKeys[best] else "single:${cloudHomeworkIdentity(homework)}"
+            }
         }
     }
+    val grouped = homeworks.indices.groupBy { resolvedKey(it) }
+        .mapValues { (_, indices) -> indices.map { homeworks[it] } }
     return grouped.map { (key, branches) ->
         val first = branches.first()
         val nameDate = branches.firstNotNullOfOrNull { dateLabelOf(it.name).takeIf { d -> d.isNotBlank() } }
         val publishMillis = branches.maxOfOrNull { timeMillis(it.publishTime) } ?: 0L
+        val endMillis = branches.maxOfOrNull { timeMillis(it.endTime) } ?: 0L
         val publishDate = publishMillis.takeIf { it > 0 }?.let {
             SimpleDateFormat("M月d日", Locale.CHINA).format(Date(it))
         }
-        val dateLabel = nameDate ?: publishDate ?: ""
-        val heuristicDaily = key.startsWith("daily:") && branches.size > 1
+        val endDate = endMillis.takeIf { it > 0 }?.let {
+            SimpleDateFormat("M月d日", Locale.CHINA).format(Date(it))
+        }
+        val dateLabel = nameDate ?: publishDate ?: endDate ?: ""
+        val daily = (key.startsWith("day:") || key.startsWith("nameday:")) && branches.size > 1
         PackageGroup(
             key = key,
             title = when {
                 first.packageName.isNotBlank() -> first.packageName
-                heuristicDaily && dateLabel.isNotBlank() -> "${dateLabel}练习集"
-                heuristicDaily -> "练习集"
+                daily && dateLabel.isNotBlank() -> "${dateLabel}练习集"
+                daily -> "练习集"
                 else -> first.name
             },
             typeLabel = first.typeLabel.ifBlank {
                 when {
-                    heuristicDaily -> "练习集"
+                    daily -> "练习集"
                     first.name.contains("练习集") -> "练习集"
                     isWeeklyExam(first) -> "周测"
                     first.name.contains("模拟") -> "听说模拟"
@@ -118,7 +151,7 @@ internal fun groupPackages(
             },
             endTime = branches.map { it.endTime }.firstOrNull { it.isNotBlank() }.orEmpty(),
             dateLabel = dateLabel,
-            sortKey = maxOf(publishMillis, branches.maxOfOrNull { timeMillis(it.endTime) } ?: 0L),
+            sortKey = maxOf(publishMillis, endMillis),
             branches = branches,
         )
     }.sortedByDescending { it.sortKey }
@@ -129,7 +162,7 @@ internal fun groupPackages(
  * 最后本地历史官方回读（列表 point 常为 0 而实际已落账，如 Words 95）。
  * 三者都拿不到返回 null，界面显示未知，不猜测。
  */
-private fun branchPoint(
+internal fun branchPoint(
     homework: ETS100ApiClient.HomeworkInfo,
     history: List<AutoRunResult>,
     records: Map<String, BranchRecord>,
@@ -139,7 +172,7 @@ private fun branchPoint(
     return history.firstOrNull { it.homeworkId == homework.id }?.officialPoint
 }
 
-private fun branchDone(
+internal fun branchDone(
     homework: ETS100ApiClient.HomeworkInfo,
     history: List<AutoRunResult>,
     records: Map<String, BranchRecord>,
@@ -155,7 +188,7 @@ private fun branchDone(
 }
 
 /** 包完成度：服务器 complete 优先（多分支取均值口径外用完成分支占比，与官方 1/3=33% 一致）。 */
-private fun packageCompleteRate(
+internal fun packageCompleteRate(
     group: PackageGroup,
     history: List<AutoRunResult>,
     records: Map<String, BranchRecord>,
@@ -168,7 +201,7 @@ private fun packageCompleteRate(
     return (serverRate ?: if (branchDone(only, history, records)) 1.0 else 0.0).toFloat()
 }
 
-private fun deadlineText(endTime: String): String {
+internal fun deadlineText(endTime: String): String {
     if (endTime.isBlank()) return ""
     val millis = endTime.toLongOrNull()?.let { if (it < 10_000_000_000L) it * 1000 else it }
         ?: runCatching {
@@ -192,6 +225,47 @@ private fun deadlineText(endTime: String): String {
     return "距离截止还有$remain"
 }
 
+/** 类型标签：练习集绿、听说模拟/周测蓝（对齐官方信息层级，不照抄素材）。 */
+@Composable
+internal fun TypeBadge(label: String) {
+    val (bg, fg) = when {
+        label.contains("练习集") -> Color(0xFFE6F4EA) to Color(0xFF2E7D32)
+        label.contains("模拟") || label.contains("周测") -> Color(0xFFE3F0FD) to Color(0xFF1976D2)
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(bg)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = fg, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** 截止倒计时：标签灰、剩余时间红（官方样式层级）。 */
+@Composable
+internal fun DeadlineText(endTime: String) {
+    val text = deadlineText(endTime)
+    if (text.isBlank()) return
+    val prefix = "距离截止还有"
+    if (text.startsWith(prefix)) {
+        Row {
+            Text(prefix, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text.removePrefix(prefix),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFE53935),
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    } else {
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/**
+ * 作业集卡（官方结构）：包名 / 类型标签+截止倒计时 / 分隔线 /
+ * 答题进度环+百分比 / 去完成按钮。点卡进详情页，长按多选该集分支。
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PackageCard(
@@ -199,158 +273,151 @@ internal fun PackageCard(
     section: HomeworkSection,
     history: List<AutoRunResult>,
     records: Map<String, BranchRecord>,
-    selectedIds: Set<String>,
     enabled: Boolean,
-    onToggleBranch: (ETS100ApiClient.HomeworkInfo) -> Unit,
+    onOpen: (PackageGroup) -> Unit,
     onLongPressGroup: (PackageGroup) -> Unit = {},
-    onLongPressBranch: (ETS100ApiClient.HomeworkInfo) -> Unit = {},
 ) {
-    var expanded by remember(group.key) { mutableStateOf(group.branches.size <= 3) }
     val rate = packageCompleteRate(group, history, records)
-    val accent = when (section) {
-        HomeworkSection.TODO -> Color(0xFF1E88E5)
-        HomeworkSection.MAKEUP -> Color(0xFFFB8C00)
-        HomeworkSection.HISTORY -> Color(0xFF78909C)
-    }
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            onClick = { onOpen(group) },
+            onLongClick = { if (enabled) onLongPressGroup(group) },
+        ),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ),
+        shape = RoundedCornerShape(16.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(
+                group.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().combinedClickable(
-                    onClick = { expanded = !expanded },
-                    onLongClick = { if (enabled) onLongPressGroup(group) },
-                ),
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        group.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (group.typeLabel.isNotBlank()) {
-                            FeBadge(text = group.typeLabel)
-                        }
-                        if (group.dateLabel.isNotBlank() && !group.title.contains(group.dateLabel)) {
-                            Text(
-                                group.dateLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            "共 ${group.branches.size} 个练习",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    deadlineText(group.endTime).takeIf { it.isNotBlank() }?.let { text ->
-                        Text(
-                            text,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (section == HomeworkSection.MAKEUP) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                }
+                if (group.typeLabel.isNotBlank()) TypeBadge(group.typeLabel)
+                DeadlineText(group.endTime)
+            }
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                    .height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         progress = { rate.coerceIn(0f, 1f) },
-                        modifier = Modifier.size(44.dp),
-                        strokeWidth = 5.dp,
-                        color = accent,
+                        modifier = Modifier.size(36.dp),
+                        strokeWidth = 4.dp,
+                        color = Color(0xFF1E88E5),
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "${(rate * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "答题进度",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(
-                        if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (expanded) "收起分支" else "展开分支",
+                Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
+                    Text(
+                        "答题进度",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "${(rate * 100).roundToInt()}% · 共 ${group.branches.size} 个练习",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
-            }
-            if (expanded) {
-                group.branches.forEach { branch ->
-                    val point = branchPoint(branch, history, records)
-                    val done = branchDone(branch, history, records)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().combinedClickable(
-                            enabled = enabled,
-                            onClick = { onToggleBranch(branch) },
-                            onLongClick = { onLongPressBranch(branch) },
-                        ),
-                    ) {
-                        Checkbox(
-                            checked = cloudHomeworkIdentity(branch) in selectedIds,
-                            onCheckedChange = { onToggleBranch(branch) },
-                            enabled = enabled,
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                branch.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val detail = buildString {
-                                val contents = branch.contents.map { it.groupName }
-                                    .filter { it.isNotBlank() }.distinct()
-                                if (contents.isNotEmpty()) append(contents.joinToString(" · "))
-                                if (branch.totalScore > 0) {
-                                    if (isNotEmpty()) append(" · ")
-                                    append("卷面 ${formatScore(branch.totalScore)} 分")
-                                }
-                            }
-                            if (detail.isNotBlank()) {
-                                Text(
-                                    detail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Text(
-                            when {
-                                point != null && point > 0 -> "${formatScore(point)} 分"
-                                done -> "已完成"
-                                point == null && records[branch.id] == null &&
-                                    (section == HomeworkSection.TODO ||
-                                        section == HomeworkSection.MAKEUP) -> "记录未知"
-                                else -> "未完成"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (done) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                Button(
+                    onClick = { onOpen(group) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E88E5)),
+                ) {
+                    Text(if (section == HomeworkSection.HISTORY) "查看记录" else "去完成")
+                    Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
             }
         }
     }
 }
 
+/** 详情页分支行：勾选 + 分支名/类型 + 服务器真实完成记录。 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun BranchRow(
+    branch: ETS100ApiClient.HomeworkInfo,
+    section: HomeworkSection,
+    history: List<AutoRunResult>,
+    records: Map<String, BranchRecord>,
+    selected: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    onLongPress: () -> Unit = {},
+) {
+    val point = branchPoint(branch, history, records)
+    val done = branchDone(branch, history, records)
+    Card(
+        modifier = Modifier.fillMaxWidth().combinedClickable(
+            enabled = enabled,
+            onClick = onToggle,
+            onLongClick = onLongPress,
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+        ),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+        ) {
+            if (section != HomeworkSection.HISTORY) {
+                Checkbox(checked = selected, onCheckedChange = { onToggle() }, enabled = enabled)
+            }
+            Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(
+                    branch.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val detail = buildString {
+                    val contents = branch.contents.map { it.groupName }
+                        .filter { it.isNotBlank() }.distinct()
+                    if (contents.isNotEmpty()) append(contents.joinToString(" · "))
+                    if (branch.totalScore > 0) {
+                        if (isNotEmpty()) append(" · ")
+                        append("卷面 ${formatScore(branch.totalScore)} 分")
+                    }
+                }
+                if (detail.isNotBlank()) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                when {
+                    point != null && point > 0 ->
+                        if (branch.totalScore > 0) "${formatScore(point)}/${formatScore(branch.totalScore)}"
+                        else "${formatScore(point)} 分"
+                    done -> "已完成"
+                    point == null && records[branch.id] == null &&
+                        section != HomeworkSection.HISTORY -> "记录未知"
+                    else -> "未完成"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (done) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+        }
+    }
+}

@@ -8,9 +8,7 @@ plugins {
 
 android {
     namespace = "com.shuaiqiu.fuckets100.core.navigation"
-    compileSdk {
-        version = release(37) { minorApiLevel = 1 }
-    }
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 26
@@ -36,13 +34,9 @@ dependencies {
     implementation(project(":core:settings"))
     implementation(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.runtime)
-    api(libs.androidx.compose.runtime.android)
     api(libs.androidx.compose.ui)
-    api(libs.androidx.compose.ui.android)
     implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.compose.animation.android)
     implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.compose.foundation.android)
     implementation(libs.androidx.activity.compose)
     api(libs.androidx.navigation3.runtime)
     implementation(libs.miuix.navigation3)
