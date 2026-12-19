@@ -22,13 +22,25 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** 官方三分区：待完成(status=1) / 待补交(status=3 过期) / 历史记录(status=2)。 */
+enum class HomeworkSection(val status: String, val label: String) {
+    TODO(CloudHomeworkState.STATUS_CURRENT, "待完成"),
+    MAKEUP(CloudHomeworkState.STATUS_EXPIRED, "待补交"),
+    HISTORY(CloudHomeworkState.STATUS_HISTORY, "历史记录"),
+}
+
 data class AutoCompleteUiState(
     val status: String = CloudHomeworkState.STATUS_CURRENT,
+    val section: HomeworkSection = HomeworkSection.TODO,
+    /** 三分区各自的分支列表（key=分区 status） */
+    val homeworksBySection: Map<String, List<ETS100ApiClient.HomeworkInfo>> = emptyMap(),
     val homeworks: List<ETS100ApiClient.HomeworkInfo> = emptyList(),
     val isLoading: Boolean = false,
     val listError: String? = null,
     val tokenExpired: Boolean = false,
     val selectedHomeworkId: String? = null,
+    /** 勾选的分支 id 集合（可多选，顺序执行） */
+    val selectedHomeworkIds: Set<String> = emptySet(),
     val cloudBaseUrl: String = "",
     val targetRatio: Float = 0.95f,
     val isRunning: Boolean = false,
@@ -43,6 +55,10 @@ data class AutoCompleteUiState(
 ) {
     val selectedHomework: ETS100ApiClient.HomeworkInfo?
         get() = homeworks.firstOrNull { cloudHomeworkIdentity(it) == selectedHomeworkId }
+
+    /** 已勾选分支（按当前分区列表顺序） */
+    val selectedHomeworks: List<ETS100ApiClient.HomeworkInfo>
+        get() = homeworks.filter { cloudHomeworkIdentity(it) in selectedHomeworkIds }
 }
 
 @HiltViewModel
@@ -66,10 +82,35 @@ class AutoCompleteViewModel @Inject constructor(
     }
 
     fun selectStatus(status: String, accountOnline: Boolean) {
-        if (_uiState.value.isRunning || status == _uiState.value.status) return
-        _uiState.update { it.copy(status = status, homeworks = emptyList(), selectedHomeworkId = null) }
-        loadHomeworks(accountOnline)
+        val section = HomeworkSection.entries.firstOrNull { it.status == status } ?: HomeworkSection.TODO
+        selectSection(section, accountOnline)
     }
+
+    fun selectSection(section: HomeworkSection, accountOnline: Boolean) {
+        if (_uiState.value.isRunning || section == _uiState.value.section) return
+        val cached = _uiState.value.homeworksBySection[section.status].orEmpty()
+        _uiState.update {
+            it.copy(
+                section = section,
+                status = section.status,
+                homeworks = cached,
+                selectedHomeworkId = null,
+                selectedHomeworkIds = defaultSelection(cached),
+            )
+        }
+        if (cached.isEmpty()) loadHomeworks(accountOnline)
+    }
+
+    /** 默认勾选未完成分支：服务器 point 为空/0 且本地历史无官方回读分。 */
+    private fun defaultSelection(
+        list: List<ETS100ApiClient.HomeworkInfo>,
+    ): Set<String> = list.filter { homework ->
+        val doneByServer = (homework.point ?: 0.0) > 0.0 || (homework.completeRate ?: 0.0) >= 1.0
+        val doneByHistory = _uiState.value.history.any {
+            it.homeworkId == homework.id && (it.officialPoint ?: 0.0) > 0.0
+        }
+        !doneByServer && !doneByHistory
+    }.map { cloudHomeworkIdentity(it) }.toSet()
 
     fun loadHomeworks(accountOnline: Boolean) {
         if (_uiState.value.isRunning) return
@@ -77,36 +118,53 @@ class AutoCompleteViewModel @Inject constructor(
         listJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, listError = null, tokenExpired = false) }
             try {
-                val status = _uiState.value.status
-                when (val result = loadCloudHomeworkListResult(context, status, accountOnline, accountManager)) {
-                    is CloudHomeworkListResult.Success -> {
-                        val selected = _uiState.value.selectedHomeworkId
-                            ?.takeIf { key -> result.homeworks.any { cloudHomeworkIdentity(it) == key } }
-                            ?: result.homeworks.firstOrNull()?.let(::cloudHomeworkIdentity)
-                        _uiState.update {
-                            it.copy(
-                                homeworks = result.homeworks,
-                                selectedHomeworkId = selected,
-                                cloudBaseUrl = result.baseUrl,
-                                isLoading = false,
-                                listError = null,
-                                tokenExpired = false,
-                            )
+                val bySection = LinkedHashMap<String, List<ETS100ApiClient.HomeworkInfo>>()
+                var baseUrl = _uiState.value.cloudBaseUrl
+                var firstError: CloudHomeworkListResult? = null
+                for (section in HomeworkSection.entries) {
+                    when (val result = loadCloudHomeworkListResult(
+                        context, section.status, accountOnline, accountManager, exactStatus = true,
+                    )) {
+                        is CloudHomeworkListResult.Success -> {
+                            bySection[section.status] = result.homeworks
+                            if (result.baseUrl.isNotBlank()) baseUrl = result.baseUrl
+                        }
+                        else -> if (firstError == null) firstError = result
+                    }
+                }
+                if (bySection.isEmpty()) {
+                    when (val result = firstError) {
+                        is CloudHomeworkListResult.ChangyanExpired -> _uiState.update {
+                            it.copy(isLoading = false, listError = result.message, tokenExpired = true)
+                        }
+                        is CloudHomeworkListResult.Failure -> _uiState.update {
+                            it.copy(isLoading = false, listError = result.message)
+                        }
+                        else -> _uiState.update {
+                            it.copy(isLoading = false, listError = "加载作业列表失败")
                         }
                     }
-
-                    is CloudHomeworkListResult.ChangyanExpired -> _uiState.update {
-                        it.copy(isLoading = false, listError = result.message, tokenExpired = true)
-                    }
-
-                    is CloudHomeworkListResult.Failure -> _uiState.update {
-                        it.copy(isLoading = false, listError = result.message)
-                    }
+                    return@launch
+                }
+                val current = bySection[_uiState.value.section.status].orEmpty()
+                val keepSelection = _uiState.value.selectedHomeworkIds
+                    .filter { key -> current.any { cloudHomeworkIdentity(it) == key } }
+                    .toSet()
+                _uiState.update {
+                    it.copy(
+                        homeworksBySection = bySection,
+                        homeworks = current,
+                        selectedHomeworkIds = keepSelection.ifEmpty { defaultSelection(current) },
+                        selectedHomeworkId = current.firstOrNull()?.let(::cloudHomeworkIdentity),
+                        cloudBaseUrl = baseUrl,
+                        isLoading = false,
+                        listError = null,
+                        tokenExpired = false,
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                // 云端/解析器的任何异常都收敛成列表错误，避免切换界面时整个应用闪退。
                 _uiState.update {
                     it.copy(isLoading = false, listError = e.message ?: "加载作业列表失败")
                 }
@@ -116,7 +174,14 @@ class AutoCompleteViewModel @Inject constructor(
 
     fun selectHomework(homeworkId: String) {
         if (_uiState.value.isRunning) return
-        _uiState.update { it.copy(selectedHomeworkId = homeworkId, result = null, error = null) }
+        _uiState.update { state ->
+            val next = if (homeworkId in state.selectedHomeworkIds) {
+                state.selectedHomeworkIds - homeworkId
+            } else {
+                state.selectedHomeworkIds + homeworkId
+            }
+            state.copy(selectedHomeworkId = homeworkId, selectedHomeworkIds = next, result = null, error = null)
+        }
     }
 
     /** 目标分比例，最多为卷面的 95%。 */
@@ -128,9 +193,11 @@ class AutoCompleteViewModel @Inject constructor(
     fun start() {
         val state = _uiState.value
         if (state.isRunning) return
-        val homework = state.selectedHomework
-        if (homework == null) {
-            _uiState.update { it.copy(error = "请先选择一个作业") }
+        val queue = state.selectedHomeworks.ifEmpty {
+            listOfNotNull(state.selectedHomework)
+        }
+        if (queue.isEmpty()) {
+            _uiState.update { it.copy(error = "请先勾选要完成的分支") }
             return
         }
         runJob?.cancel()
@@ -148,7 +215,12 @@ class AutoCompleteViewModel @Inject constructor(
                 )
             }
             try {
-                val result = engine.run(
+                var result: AutoRunResult? = null
+                for ((queueIndex, homework) in queue.withIndex()) {
+                    _uiState.update {
+                        it.copy(stageLabel = "第 ${queueIndex + 1}/${queue.size} 个分支：${homework.name}")
+                    }
+                    result = engine.run(
                     homework = homework,
                     targetRatio = state.targetRatio.toDouble(),
                     cloudBaseUrl = state.cloudBaseUrl,
@@ -162,9 +234,10 @@ class AutoCompleteViewModel @Inject constructor(
                             totalQuestions = update.totalQuestions,
                         )
                     }
+                    }
+                    result?.let { appendHistory(it) }
                 }
                 _uiState.update { it.copy(isRunning = false, progress = 100, result = result, error = null) }
-                appendHistory(result)
             } catch (e: CancellationException) {
                 _uiState.update {
                     it.copy(isRunning = false, stageLabel = "任务已被手动终止", currentQuestion = "")
