@@ -194,7 +194,7 @@ fun ExpressiveToggleButton(
     shapes: ToggleButtonShapes,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: ToggleButtonColors = ToggleButtonDefaults.toggleButtonColors(
+    colors: ToggleButtonColors = ToggleButtonDefaults.colors(
         checkedContainerColor = MaterialTheme.colorScheme.primary,
         checkedContentColor = MaterialTheme.colorScheme.onPrimary,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
