@@ -443,6 +443,42 @@ internal suspend fun ets100GetHomeworkList(
                     .firstNotNullOfOrNull { key ->
                         item.optString(key, "").takeIf { it.isNotBlank() && it != "0" }
                     } ?: ""
+                fun firstField(keys: List<String>): String = keys.firstNotNullOfOrNull { key ->
+                    item.optString(key, "").takeIf { it.isNotBlank() && it != "0" && it != "null" }
+                } ?: ""
+                // 作业集父级：官方练习集/周测把多个分支挂在一个父级下，字段名未公开，
+                // 按候选名逐个试；都拿不到时每项自成一组，不编造分组。
+                val packageId = firstField(
+                    listOf(
+                        "parent_homework_id", "parent_id", "homework_set_id",
+                        "set_homework_id", "group_id", "plan_id", "task_id",
+                        "batch_id", "practise_id", "practice_id", "class_homework_id",
+                    )
+                ).takeIf { it != homeworkId } ?: ""
+                val packageName = firstField(
+                    listOf(
+                        "parent_name", "parent_homework_name", "homework_set_name",
+                        "set_name", "group_name", "plan_name", "task_name",
+                        "practise_name", "practice_name",
+                    )
+                )
+                val typeLabel = firstField(
+                    listOf("homework_type_name", "type_name", "category_name", "set_type_name")
+                )
+                val completeRate = listOf("complete", "complete_rate", "completion", "finish_rate", "progress")
+                    .firstNotNullOfOrNull { key ->
+                        if (item.has(key) && !item.isNull(key)) {
+                            item.optDouble(key, Double.NaN).takeIf { !it.isNaN() }
+                        } else {
+                            null
+                        }
+                    }?.let { if (it > 1.0) it / 100.0 else it }?.coerceIn(0.0, 1.0)
+                Log.i(
+                    TAG,
+                    "homework[$i] keys=${item.keys().asSequence().toList()} " +
+                        "packageId=$packageId packageName=$packageName typeLabel=$typeLabel " +
+                        "completeRate=$completeRate point=$point totalScore=$totalScore endTime=$endTime"
+                )
 
                 // 解析 struct.contents 获取作业详情
                 val struct = item.optJSONObject("struct")
@@ -480,7 +516,11 @@ internal suspend fun ets100GetHomeworkList(
                     point = point,
                     useTime = useTime,
                     status = itemStatus,
-                    endTime = endTime
+                    endTime = endTime,
+                    packageId = packageId,
+                    packageName = packageName,
+                    typeLabel = typeLabel,
+                    completeRate = completeRate
                 ))
             }
 

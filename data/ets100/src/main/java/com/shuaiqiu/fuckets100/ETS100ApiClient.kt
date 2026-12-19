@@ -374,7 +374,15 @@ object ETS100ApiClient {
         /** 作业所属状态（1 当前 / 2 历史 / 3 过期） */
         val status: String = "",
         /** 截止时间（列表接口 end_time 等字段原文，缺失为空） */
-        val endTime: String = ""
+        val endTime: String = "",
+        /** 作业集（练习集/周测）父级 ID：列表接口 parent_* 等字段，缺失为空（此时每项自成一组） */
+        val packageId: String = "",
+        /** 作业集名称：列表接口 parent_*_name / set_name 等字段，缺失为空 */
+        val packageName: String = "",
+        /** 类型标签（练习集/听说模拟等）：列表接口 type_name 等字段，缺失为空 */
+        val typeLabel: String = "",
+        /** 服务器完成度 0..1：complete 等字段，缺失为 null（界面按分支完成数算） */
+        val completeRate: Double? = null
     )
 
     data class HomeworkContent(
