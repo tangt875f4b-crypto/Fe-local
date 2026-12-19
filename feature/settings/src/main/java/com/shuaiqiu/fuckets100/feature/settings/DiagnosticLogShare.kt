@@ -192,6 +192,12 @@ object DiagnosticLogShare {
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(0)
                         val displayName = cursor.getString(1) ?: "fe-$id.log"
+                        // 排除之前的诊断 zip 本身，避免递归嵌套膨胀
+                        if (displayName.startsWith("feb-diagnostic") &&
+                            displayName.endsWith(".zip", ignoreCase = true)
+                        ) {
+                            continue
+                        }
                         val relativeDir = (cursor.getString(4) ?: "")
                             .removePrefix("${Environment.DIRECTORY_DOWNLOADS}/")
                             .trimEnd('/')

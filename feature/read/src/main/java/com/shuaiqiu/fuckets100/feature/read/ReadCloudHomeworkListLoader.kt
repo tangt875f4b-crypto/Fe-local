@@ -38,6 +38,7 @@ internal suspend fun loadCloudHomeworkListResult(
     status: String,
     accountOnline: Boolean,
     accountManager: FeAccountManager,
+    exactStatus: Boolean = false,
 ): CloudHomeworkListResult {
     if (!accountOnline && !ETS100AuthManager.isLoggedIn(context)) {
         return CloudHomeworkListResult.Failure("请登录E听说账号")
@@ -79,7 +80,7 @@ internal suspend fun loadCloudHomeworkListResult(
 
     ReadCloudLog.info("☁️ 开始加载${cloudHomeworkStatusLabel(status)}列表")
 
-    val requestStatuses = cloudHomeworkRequestStatuses(status)
+    val requestStatuses = if (exactStatus) listOf(status) else cloudHomeworkRequestStatuses(status)
     var lastError: Throwable? = null
 
     suspend fun requestHomeworkLists(tokenForRequest: String): List<ETS100ApiClient.HomeworkListResponse> {
