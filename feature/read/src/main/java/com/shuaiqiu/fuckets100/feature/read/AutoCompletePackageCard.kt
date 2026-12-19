@@ -1,5 +1,7 @@
 package com.shuaiqiu.fuckets100.feature.read
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,37 +44,84 @@ internal data class PackageGroup(
     val title: String,
     val typeLabel: String,
     val endTime: String,
+    val dateLabel: String = "",
+    val sortKey: Long = 0L,
     val branches: List<ETS100ApiClient.HomeworkInfo>,
 )
 
+private val DATE_IN_NAME = Regex("""(\d{1,2})月(\d{1,2})日""")
+
+private fun dateLabelOf(name: String): String =
+    DATE_IN_NAME.find(name)?.let { "${it.groupValues[1].toInt()}月${it.groupValues[2].toInt()}日" } ?: ""
+
+private fun timeMillis(raw: String): Long {
+    if (raw.isBlank()) return 0L
+    raw.toLongOrNull()?.let { return if (it < 10_000_000_000L) it * 1000 else it }
+    for (pattern in listOf("yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd")) {
+        runCatching { SimpleDateFormat(pattern, Locale.CHINA).parse(raw)?.time }
+            .getOrNull()?.let { return it }
+    }
+    return 0L
+}
+
+private fun isWeeklyExam(homework: ETS100ApiClient.HomeworkInfo): Boolean =
+    homework.typeLabel.contains("周测") || homework.name.contains("周测") ||
+        Regex("""模拟试题\d+""").containsMatchIn(homework.name)
+
 /**
- * 按作业集分组：优先父级 packageId，其次 packageName+截止时间；
- * 服务器没下发父级字段时每项自成一组（降级，不编造分组）。
+ * 按作业集分组。优先级：
+ * 1. 服务器父级字段 packageId/packageName（真实字段，拿到就用）；
+ * 2. 启发式兜底：非周测分支按相同截止时间归入同一「X月X日练习集」，
+ *    日期取分支名里的日期前缀（如「12月18日模拟选题」），没有日期前缀时
+ *    取发布时间日期；周测/模拟试题独立成集。
+ * 启发式风险：同截止时间的多个独立练习集会被并成一组；服务器下发父级
+ * 字段后自动走第 1 条，不再受此影响。列表项原始键名已记入 etslocat 日志。
+ * 排序：日期倒序（发布时间/名称日期/截止时间取最大），最近的练习集在最前。
  */
 internal fun groupPackages(
     homeworks: List<ETS100ApiClient.HomeworkInfo>,
-): List<PackageGroup> = homeworks.groupBy { homework ->
-    when {
-        homework.packageId.isNotBlank() -> "pkg:${homework.packageId}"
-        homework.packageName.isNotBlank() -> "name:${homework.packageName}|${homework.endTime}"
-        else -> "single:${cloudHomeworkIdentity(homework)}"
+): List<PackageGroup> {
+    val grouped = homeworks.groupBy { homework ->
+        when {
+            homework.packageId.isNotBlank() -> "pkg:${homework.packageId}"
+            homework.packageName.isNotBlank() -> "name:${homework.packageName}|${homework.endTime}"
+            isWeeklyExam(homework) -> "single:${cloudHomeworkIdentity(homework)}"
+            homework.endTime.isNotBlank() -> "daily:${homework.endTime}"
+            else -> "single:${cloudHomeworkIdentity(homework)}"
+        }
     }
-}.map { (key, branches) ->
-    val first = branches.first()
-    PackageGroup(
-        key = key,
-        title = first.packageName.ifBlank { first.name },
-        typeLabel = first.typeLabel.ifBlank {
-            when {
-                first.packageName.contains("练习集") || first.name.contains("练习集") -> "练习集"
-                first.packageName.contains("周测") || first.name.contains("周测") -> "周测"
-                first.packageName.contains("模拟") || first.name.contains("模拟") -> "听说模拟"
-                else -> ""
-            }
-        },
-        endTime = branches.map { it.endTime }.firstOrNull { it.isNotBlank() }.orEmpty(),
-        branches = branches,
-    )
+    return grouped.map { (key, branches) ->
+        val first = branches.first()
+        val nameDate = branches.firstNotNullOfOrNull { dateLabelOf(it.name).takeIf { d -> d.isNotBlank() } }
+        val publishMillis = branches.maxOfOrNull { timeMillis(it.publishTime) } ?: 0L
+        val publishDate = publishMillis.takeIf { it > 0 }?.let {
+            SimpleDateFormat("M月d日", Locale.CHINA).format(Date(it))
+        }
+        val dateLabel = nameDate ?: publishDate ?: ""
+        val heuristicDaily = key.startsWith("daily:") && branches.size > 1
+        PackageGroup(
+            key = key,
+            title = when {
+                first.packageName.isNotBlank() -> first.packageName
+                heuristicDaily && dateLabel.isNotBlank() -> "${dateLabel}练习集"
+                heuristicDaily -> "练习集"
+                else -> first.name
+            },
+            typeLabel = first.typeLabel.ifBlank {
+                when {
+                    heuristicDaily -> "练习集"
+                    first.name.contains("练习集") -> "练习集"
+                    isWeeklyExam(first) -> "周测"
+                    first.name.contains("模拟") -> "听说模拟"
+                    else -> ""
+                }
+            },
+            endTime = branches.map { it.endTime }.firstOrNull { it.isNotBlank() }.orEmpty(),
+            dateLabel = dateLabel,
+            sortKey = maxOf(publishMillis, branches.maxOfOrNull { timeMillis(it.endTime) } ?: 0L),
+            branches = branches,
+        )
+    }.sortedByDescending { it.sortKey }
 }
 
 /**
@@ -143,6 +192,7 @@ private fun deadlineText(endTime: String): String {
     return "距离截止还有$remain"
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PackageCard(
     group: PackageGroup,
@@ -152,6 +202,8 @@ internal fun PackageCard(
     selectedIds: Set<String>,
     enabled: Boolean,
     onToggleBranch: (ETS100ApiClient.HomeworkInfo) -> Unit,
+    onLongPressGroup: (PackageGroup) -> Unit = {},
+    onLongPressBranch: (ETS100ApiClient.HomeworkInfo) -> Unit = {},
 ) {
     var expanded by remember(group.key) { mutableStateOf(group.branches.size <= 3) }
     val rate = packageCompleteRate(group, history, records)
@@ -167,7 +219,14 @@ internal fun PackageCard(
         ),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().combinedClickable(
+                    enabled = enabled,
+                    onClick = { expanded = !expanded },
+                    onLongClick = { onLongPressGroup(group) },
+                ),
+            ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         group.title,
@@ -179,6 +238,13 @@ internal fun PackageCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (group.typeLabel.isNotBlank()) {
                             FeBadge(text = group.typeLabel)
+                        }
+                        if (group.dateLabel.isNotBlank() && !group.title.contains(group.dateLabel)) {
+                            Text(
+                                group.dateLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         Text(
                             "共 ${group.branches.size} 个练习",
@@ -201,8 +267,8 @@ internal fun PackageCard(
                 Box(contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         progress = { rate.coerceIn(0f, 1f) },
-                        modifier = Modifier.size(64.dp),
-                        strokeWidth = 6.dp,
+                        modifier = Modifier.size(44.dp),
+                        strokeWidth = 5.dp,
                         color = accent,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
@@ -213,7 +279,7 @@ internal fun PackageCard(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "完成度",
+                            "答题进度",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -232,7 +298,11 @@ internal fun PackageCard(
                     val done = branchDone(branch, history, records)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().combinedClickable(
+                            enabled = enabled,
+                            onClick = { onToggleBranch(branch) },
+                            onLongClick = { onLongPressBranch(branch) },
+                        ),
                     ) {
                         Checkbox(
                             checked = cloudHomeworkIdentity(branch) in selectedIds,

@@ -1,6 +1,7 @@
 package com.shuaiqiu.fuckets100.feature.read
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,10 +35,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +68,7 @@ fun AutoCompleteScreen(
     viewModel: AutoCompleteViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var multiSelect by remember { mutableStateOf(false) }
 
     LaunchedEffect(accountOnline) {
         if (accountOnline) viewModel.loadHomeworks(true)
@@ -102,12 +106,16 @@ fun AutoCompleteScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 // 官方三分区：待完成 / 待补交 / 历史记录，徽标为作业集（包）数量
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().height(48.dp).padding(vertical = 4.dp),
+                ) {
                     HomeworkSection.entries.forEach { section ->
                         val count = sectionCounts[section] ?: 0
                         FeFilterChip(
@@ -118,6 +126,18 @@ fun AutoCompleteScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                Text(
+                    if (multiSelect) {
+                        "多选模式：已选 ${state.selectedHomeworks.size} 个分支，点下方按钮一键完成"
+                    } else {
+                        "点作业集打开分支，长按作业集或分支多选，一键完成多个分支"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             if (!accountOnline) {
@@ -176,7 +196,37 @@ fun AutoCompleteScreen(
                     selectedIds = state.selectedHomeworkIds,
                     enabled = !state.isRunning,
                     onToggleBranch = { viewModel.selectHomework(cloudHomeworkIdentity(it)) },
+                    onLongPressGroup = { group ->
+                        multiSelect = true
+                        viewModel.selectGroupBranches(group.branches)
+                    },
+                    onLongPressBranch = { branch ->
+                        multiSelect = true
+                        viewModel.ensureBranchSelected(branch)
+                    },
                 )
+            }
+
+            if (multiSelect && !state.isRunning) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = viewModel::start,
+                            enabled = state.selectedHomeworks.isNotEmpty(),
+                            modifier = Modifier.weight(1f).height(52.dp),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Text("一键完成所选（${state.selectedHomeworks.size} 个分支）")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                multiSelect = false
+                                viewModel.clearSelection()
+                            },
+                            modifier = Modifier.height(52.dp),
+                        ) { Text("退出多选") }
+                    }
+                }
             }
 
             state.result?.let { result ->

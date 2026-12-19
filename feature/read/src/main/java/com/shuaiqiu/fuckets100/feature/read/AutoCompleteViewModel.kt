@@ -173,6 +173,18 @@ class AutoCompleteViewModel @Inject constructor(
                         tokenExpired = false,
                     )
                 }
+                // 分组字段证据进 etslocat 文件日志（Log.i 只进 logcat，诊断包抓不到）
+                bySection.forEach { (status, list) ->
+                    list.take(30).forEach { homework ->
+                        FeFileLog.line(
+                            "作业列表 status=$status id=${homework.id} name=${homework.name} " +
+                                "setId=${homework.setId} setType=${homework.setType} " +
+                                "packageId=${homework.packageId} packageName=${homework.packageName} " +
+                                "typeLabel=${homework.typeLabel} publish=${homework.publishTime} " +
+                                "end=${homework.endTime} keys=${homework.rawKeys}"
+                        )
+                    }
+                }
                 loadBranchRecords(bySection)
             } catch (e: CancellationException) {
                 throw e
@@ -239,6 +251,37 @@ class AutoCompleteViewModel @Inject constructor(
             }
             state.copy(selectedHomeworkId = homeworkId, selectedHomeworkIds = next, result = null, error = null)
         }
+    }
+
+    /** 长按作业集：把该集未完成分支全部加入勾选（多选一键完成）。 */
+    fun selectGroupBranches(branches: List<ETS100ApiClient.HomeworkInfo>) {
+        if (_uiState.value.isRunning) return
+        val unfinished = defaultSelection(branches)
+        val add = unfinished.ifEmpty { branches.map { cloudHomeworkIdentity(it) }.toSet() }
+        _uiState.update {
+            it.copy(
+                selectedHomeworkIds = it.selectedHomeworkIds + add,
+                selectedHomeworkId = branches.firstOrNull()?.let(::cloudHomeworkIdentity),
+                result = null, error = null,
+            )
+        }
+    }
+
+    /** 长按分支：确保该分支被勾选（进入多选）。 */
+    fun ensureBranchSelected(homework: ETS100ApiClient.HomeworkInfo) {
+        if (_uiState.value.isRunning) return
+        val id = cloudHomeworkIdentity(homework)
+        _uiState.update {
+            it.copy(
+                selectedHomeworkIds = it.selectedHomeworkIds + id,
+                selectedHomeworkId = id, result = null, error = null,
+            )
+        }
+    }
+
+    fun clearSelection() {
+        if (_uiState.value.isRunning) return
+        _uiState.update { it.copy(selectedHomeworkIds = emptySet()) }
     }
 
     /** 目标分比例，最多为卷面的 95%。 */

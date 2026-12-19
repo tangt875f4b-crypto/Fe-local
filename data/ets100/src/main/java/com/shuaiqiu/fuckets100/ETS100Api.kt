@@ -473,11 +473,18 @@ internal suspend fun ets100GetHomeworkList(
                             null
                         }
                     }?.let { if (it > 1.0) it / 100.0 else it }?.coerceIn(0.0, 1.0)
+                val publishTime = firstField(
+                    listOf(
+                        "publish_time", "release_time", "create_time", "created_at",
+                        "start_time", "assign_time", "send_time", "add_time",
+                    )
+                )
+                val rawKeys = item.keys().asSequence().joinToString(",")
                 Log.i(
                     TAG,
-                    "homework[$i] keys=${item.keys().asSequence().toList()} " +
-                        "packageId=$packageId packageName=$packageName typeLabel=$typeLabel " +
-                        "completeRate=$completeRate point=$point totalScore=$totalScore endTime=$endTime"
+                    "homework[$i] id=$homeworkId name=$name setId=$setId setType=$setType " +
+                        "keys=$rawKeys packageId=$packageId packageName=$packageName " +
+                        "typeLabel=$typeLabel publishTime=$publishTime endTime=$endTime"
                 )
 
                 // 解析 struct.contents 获取作业详情
@@ -520,7 +527,9 @@ internal suspend fun ets100GetHomeworkList(
                     packageId = packageId,
                     packageName = packageName,
                     typeLabel = typeLabel,
-                    completeRate = completeRate
+                    completeRate = completeRate,
+                    publishTime = publishTime,
+                    rawKeys = rawKeys
                 ))
             }
 

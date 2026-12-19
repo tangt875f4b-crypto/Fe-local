@@ -382,7 +382,11 @@ object ETS100ApiClient {
         /** 类型标签（练习集/听说模拟等）：列表接口 type_name 等字段，缺失为空 */
         val typeLabel: String = "",
         /** 服务器完成度 0..1：complete 等字段，缺失为 null（界面按分支完成数算） */
-        val completeRate: Double? = null
+        val completeRate: Double? = null,
+        /** 发布时间原文：start_time/create_time 等候选字段，缺失为空（练习集日期排序用） */
+        val publishTime: String = "",
+        /** 列表项原始键名（诊断分组字段用，只记键名不记敏感值） */
+        val rawKeys: String = ""
     )
 
     data class HomeworkContent(
