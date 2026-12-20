@@ -1,6 +1,8 @@
 package com.shuaiqiu.fuckets100.component.material
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandHorizontally
@@ -116,6 +118,7 @@ private fun BottomBarItem(
 ) {
     val containerColor by animateColorAsState(
         targetValue = if (selected) FeNavy else Color.Transparent,
+        animationSpec = tween(durationMillis = 120),
         label = "nav_item_container",
     )
     val contentColor by animateColorAsState(
@@ -124,6 +127,7 @@ private fun BottomBarItem(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
         },
+        animationSpec = tween(durationMillis = 120),
         label = "nav_item_content",
     )
 
@@ -136,7 +140,7 @@ private fun BottomBarItem(
                 .clip(CircleShape)
                 .background(containerColor)
                 .selectable(selected = selected, onClick = onClick, role = Role.Tab)
-                .animateContentSize()
+                .animateContentSize(animationSpec = spring(dampingRatio = 0.9f, stiffness = 1400f))
                 .padding(horizontal = if (selected) 16.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -148,8 +152,8 @@ private fun BottomBarItem(
             )
             AnimatedVisibility(
                 visible = selected,
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally(),
+                enter = fadeIn(animationSpec = tween(100)) + expandHorizontally(animationSpec = tween(140)),
+                exit = fadeOut(animationSpec = tween(80)) + shrinkHorizontally(animationSpec = tween(120)),
             ) {
                 Text(
                     text = item.label,

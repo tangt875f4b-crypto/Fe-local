@@ -17,11 +17,11 @@ import kotlinx.coroutines.launch
 
 /**
  * SukiSU（Miuix PagerNavigationSpringSpec）同款思路：点按切页和手指甩动
- * 共用同一根弹簧。阻尼 0.85 微带回弹、刚度 600，约 350ms 落定。
+ * 共用同一根弹簧。阻尼 0.9、刚度 1400，约 180ms 落定。
  * 点按和手势用同一动画，底栏和页面才会在同一时刻开始、同一时刻停。
  */
 val FePageSpringSpec: AnimationSpec<Float> =
-    spring(dampingRatio = 0.85f, stiffness = 600f)
+    spring(dampingRatio = 0.9f, stiffness = 1400f)
 
 class FeMainPagerState(
     val pagerState: PagerState,

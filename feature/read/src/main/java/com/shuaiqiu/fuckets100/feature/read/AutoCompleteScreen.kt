@@ -1,7 +1,5 @@
 package com.shuaiqiu.fuckets100.feature.read
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -41,9 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -55,9 +48,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 自动完成（官方结构）：顶部「全部 / 待补交」大卡计数，下方分区
- * （当前作业/待补交作业/历史记录）作业集列表，点卡进详情页勾选分支
- * 一键完成，长按多选跨分支。复用云端账号会话，真实提交到 ETS 账号。
+ * 自动完成：当前作业/待补交作业/历史记录三分区，列表直接是作业集，
+ * 点开今日作业集后里面是各分支作业，勾选后一键完成，长按多选跨分支。
+ * 复用云端账号会话，真实提交到 ETS 账号。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -122,27 +115,6 @@ fun AutoCompleteScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        // 顶部大卡：全部（蓝）/ 待补交（橙），计数为作业集数量
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SummaryCard(
-                                title = "全部",
-                                count = sectionCounts.values.sum(),
-                                colors = listOf(Color(0xFF29B6F6), Color(0xFF1E88E5)),
-                                selected = state.section == HomeworkSection.TODO,
-                                modifier = Modifier.weight(1f),
-                                onClick = { viewModel.selectSection(HomeworkSection.TODO, accountOnline) },
-                            )
-                            SummaryCard(
-                                title = "待补交",
-                                count = sectionCounts[HomeworkSection.MAKEUP] ?: 0,
-                                colors = listOf(Color(0xFFFF9800), Color(0xFFFB8C00)),
-                                selected = state.section == HomeworkSection.MAKEUP,
-                                modifier = Modifier.weight(1f),
-                                onClick = { viewModel.selectSection(HomeworkSection.MAKEUP, accountOnline) },
-                            )
-                        }
-                    }
                     item {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -303,55 +275,6 @@ fun AutoCompleteScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-/** 顶部汇总大卡：全部（蓝渐变）/ 待补交（橙渐变）+ 作业集计数。 */
-@Composable
-private fun SummaryCard(
-    title: String,
-    count: Int,
-    colors: List<Color>,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.horizontalGradient(colors))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Medium,
-                )
-                Icon(
-                    Icons.Default.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color.White,
-                )
-                if (selected) {
-                    Text(
-                        "当前",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f),
-                    )
-                }
-            }
-            Text(
-                "$count 个",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 6.dp),
-            )
         }
     }
 }
