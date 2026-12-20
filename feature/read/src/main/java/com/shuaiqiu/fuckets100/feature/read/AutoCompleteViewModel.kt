@@ -8,6 +8,7 @@ import com.shuaiqiu.fuckets100.ETS100ApiClient
 import com.shuaiqiu.fuckets100.ETS100AuthManager
 import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import com.shuaiqiu.fuckets100.FeAccountManager
+import com.shuaiqiu.fuckets100.SettingsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -52,6 +53,7 @@ data class AutoCompleteUiState(
     val selectedHomeworkIds: Set<String> = emptySet(),
     val cloudBaseUrl: String = "",
     val targetRatio: Float = 0.95f,
+    val dailyAutoEnabled: Boolean = false,
     val isRunning: Boolean = false,
     val progress: Int = 0,
     val stageLabel: String = "",
@@ -86,6 +88,12 @@ class AutoCompleteViewModel @Inject constructor(
     private var runJob: Job? = null
 
     init {
+        _uiState.update {
+            it.copy(
+                dailyAutoEnabled = SettingsManager.getDailyAutoEnabled(),
+                targetRatio = SettingsManager.getDailyAutoTargetRatio().toFloat(),
+            )
+        }
         viewModelScope.launch {
             val history = withContext(Dispatchers.IO) { loadAutoCompleteHistory(context) }
             _uiState.update { it.copy(history = history) }
@@ -308,10 +316,19 @@ class AutoCompleteViewModel @Inject constructor(
         _uiState.update { it.copy(selectedHomeworkIds = emptySet()) }
     }
 
-    /** 目标分比例，最多为卷面的 95%。 */
+    /** 目标分比例，最多为卷面的 95%；手动与每日自动共用同一档并持久化。 */
     fun setTargetRatio(ratio: Float) {
         if (_uiState.value.isRunning) return
-        _uiState.update { it.copy(targetRatio = ratio.coerceIn(0.3f, 0.95f), result = null, error = null) }
+        val coerced = ratio.coerceIn(0.3f, 0.95f)
+        SettingsManager.saveDailyAutoTargetRatio(coerced.toDouble())
+        _uiState.update { it.copy(targetRatio = coerced, result = null, error = null) }
+    }
+
+    /** 每日自动开关（自动完成页顶部）：保存后立即同步调度。 */
+    fun setDailyAutoEnabled(enabled: Boolean) {
+        SettingsManager.saveDailyAutoEnabled(enabled)
+        _uiState.update { it.copy(dailyAutoEnabled = enabled) }
+        DailyAutoScheduler.sync(context)
     }
 
     fun start() {
