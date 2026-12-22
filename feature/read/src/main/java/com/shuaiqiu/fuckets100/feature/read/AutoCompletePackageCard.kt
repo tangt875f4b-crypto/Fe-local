@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shuaiqiu.fuckets100.ETS100ApiClient
+import com.shuaiqiu.fuckets100.core.designsystem.CouiTokens
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -229,8 +230,8 @@ internal fun deadlineText(endTime: String): String {
 @Composable
 internal fun TypeBadge(label: String) {
     val (bg, fg) = when {
-        label.contains("练习集") -> Color(0xFFE6F4EA) to Color(0xFF2E7D32)
-        label.contains("模拟") || label.contains("周测") -> Color(0xFFE3F0FD) to Color(0xFF1976D2)
+        label.contains("练习集") -> CouiTokens.Green.copy(alpha = 0.12f) to CouiTokens.Green
+        label.contains("模拟") || label.contains("周测") -> CouiTokens.Accent.copy(alpha = 0.12f) to CouiTokens.Accent
         else -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Box(
@@ -253,7 +254,7 @@ internal fun DeadlineText(endTime: String) {
             Text(
                 text.removePrefix(prefix),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFE53935),
+                color = CouiTokens.Red,
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -284,9 +285,9 @@ internal fun PackageCard(
             onLongClick = { if (enabled) onLongPressGroup(group) },
         ),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            containerColor = MaterialTheme.colorScheme.surfaceBright
         ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(CouiTokens.CardCorner),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
@@ -306,7 +307,7 @@ internal fun PackageCard(
             }
             Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
-                    .height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    .height(0.5.dp).background(MaterialTheme.colorScheme.outlineVariant),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(contentAlignment = Alignment.Center) {
@@ -314,7 +315,7 @@ internal fun PackageCard(
                         progress = { rate.coerceIn(0f, 1f) },
                         modifier = Modifier.size(36.dp),
                         strokeWidth = 4.dp,
-                        color = Color(0xFF1E88E5),
+                        color = if (rate >= 1f) CouiTokens.Green else CouiTokens.Accent,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
                 }
@@ -333,7 +334,7 @@ internal fun PackageCard(
                 Button(
                     onClick = { onOpen(group) },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E88E5)),
+                    colors = ButtonDefaults.buttonColors(containerColor = CouiTokens.Accent),
                 ) {
                     Text(if (section == HomeworkSection.HISTORY) "查看记录" else "去完成")
                     Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -365,9 +366,9 @@ internal fun BranchRow(
             onLongClick = onLongPress,
         ),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            containerColor = MaterialTheme.colorScheme.surfaceBright
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(CouiTokens.TonalCardCorner),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -415,7 +416,7 @@ internal fun BranchRow(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (done) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (done) CouiTokens.Green else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 8.dp),
             )
         }

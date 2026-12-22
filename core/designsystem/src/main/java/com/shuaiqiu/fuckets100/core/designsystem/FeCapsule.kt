@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
  */
 
 // 参考图里的深藏青：Hero 卡底、选中胶囊、计数徽章、主按钮共用。
-val FeNavy: Color = Color(0xFF4D5E8A)
+val FeNavy: Color = CouiTokens.Accent
 
 // 筛选小胶囊：32dp 高。选中是实心藏青配白字，未选是 1dp 描边配透明底。
 @Composable

@@ -25,6 +25,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
+import com.shuaiqiu.fuckets100.core.designsystem.CouiShapes
+import com.shuaiqiu.fuckets100.core.designsystem.withCouiSurfaces
 
 val LocalFeDarkTheme = staticCompositionLocalOf { false }
 
@@ -71,6 +73,7 @@ fun FeThemeWrapper(
         isAmoled = isDarkMode && isAmoled,
     )
     val animatedColorScheme = colorScheme
+        .withCouiSurfaces(isDarkMode)
         .withAmoledSurfaces(isDarkMode && isAmoled)
         .animateAsState()
 
@@ -86,6 +89,7 @@ fun FeThemeWrapper(
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
             motionScheme = MotionScheme.expressive(),
+            shapes = CouiShapes,
             typography = FeTypography,
             content = content,
         )
