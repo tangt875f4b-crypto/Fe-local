@@ -84,10 +84,14 @@ fun FeThemeWrapper(
     // 双皮肤：COUI 覆盖表面/文字色并用 COUI 形状阶梯；Material 保留
     // materialKolor 生成的原始 scheme（种子色/动态色/调色板风格照旧生效）
     // 与 Material 默认形状。深色/AMOLED 两皮肤都保留。
-    val animatedColorScheme = colorScheme
-        .let { if (skin == FeSkin.COUI) it.withCouiSurfaces(isDarkMode) else it }
-        .withAmoledSurfaces(isDarkMode && isAmoled)
-        .animateAsState()
+    // remember 住变换结果：旧版每次重组 copy() 出新 ColorScheme，
+    // animateAsState 的 LaunchedEffect 键随之变化反复重启检查。
+    val targetColorScheme = remember(colorScheme, skin, isDarkMode, isAmoled) {
+        colorScheme
+            .let { if (skin == FeSkin.COUI) it.withCouiSurfaces(isDarkMode) else it }
+            .withAmoledSurfaces(isDarkMode && isAmoled)
+    }
+    val animatedColorScheme = targetColorScheme.animateAsState()
 
     LaunchedEffect(isDarkMode) {
         val window = (context as? Activity)?.window ?: return@LaunchedEffect

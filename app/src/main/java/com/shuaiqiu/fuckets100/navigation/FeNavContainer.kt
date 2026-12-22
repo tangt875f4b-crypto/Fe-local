@@ -74,10 +74,11 @@ fun FeNavContainer(
     onSkinChanged: (FeSkin) -> Unit,
     onPredictiveBackChanged: (PredictiveBackAnimation) -> Unit,
     onPredictiveBackExitDirectionChanged: (PredictiveBackExitDirection) -> Unit,
-    selectedRootPage: Int,
+    // 传 provider 而非 Int：调用方不在组合体里读 selectedPage，
+    // 点按切页不再触发整棵 FeAppMain 重组，只重组底栏。
+    selectedRootPage: () -> Int,
     mainContent: @Composable () -> Unit,
 ) {
-    val selectedRootPageState = rememberUpdatedState(selectedRootPage)
     val selectRootPageState = rememberUpdatedState(onSelectRootPage)
 
     val predictiveBackAnimationHandler = remember(
@@ -143,7 +144,7 @@ fun FeNavContainer(
                 entry<FeRoute.Main> {
                     FeRootNavigationScaffold(
                         showRootNavigation = true,
-                        selectedPage = selectedRootPageState.value,
+                        selectedPage = selectedRootPage(),
                         onNavigatePage = selectRootPageState.value,
                     ) { innerPadding ->
                         Box(modifier = Modifier.padding(innerPadding)) {

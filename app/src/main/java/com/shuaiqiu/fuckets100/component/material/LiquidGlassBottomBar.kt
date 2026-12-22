@@ -80,7 +80,9 @@ internal fun LiquidGlassBottomBar(
             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
         shape = RoundedCornerShape(BarCorner),
         color = MaterialTheme.colorScheme.surfaceBright,
-        shadowElevation = 8.dp,
+        // COUI 靠色阶分层不用阴影：8dp 阴影压在滑动内容上每帧参与
+        // 合成，COUI 下关掉；Material 保留轻阴影。
+        shadowElevation = if (LocalFeSkin.current == FeSkin.COUI) 0.dp else 4.dp,
     ) {
         Row(
             modifier = Modifier
@@ -152,7 +154,8 @@ private fun CouiBottomBarItem(
             text = item.label,
             fontSize = 11.sp,
             lineHeight = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            // 字重恒定：选中切换改字重会让标签重测宽，切页首帧多一份布局。
+            fontWeight = FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
         )

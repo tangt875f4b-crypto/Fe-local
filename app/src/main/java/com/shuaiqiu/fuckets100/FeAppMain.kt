@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -268,8 +269,10 @@ fun FeAppMain(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage) {
-        mainPagerState.syncPage()
+    // snapshotFlow 监听页码：旧版在组合体里读 pagerState.currentPage，
+    // 切页动画中页码一变就整棵 FeAppMain（含三张已组装页面）重组。
+    LaunchedEffect(pagerState, mainPagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { mainPagerState.syncPage() }
     }
 
     FeThemeWrapper(
@@ -315,9 +318,12 @@ fun FeAppMain(
             onSkinChanged = { skin = it },
             onPredictiveBackChanged = { predictiveBackAnimation = it },
             onPredictiveBackExitDirectionChanged = { predictiveBackExitDirection = it },
-            selectedRootPage = mainPagerState.selectedPage,
+            selectedRootPage = { mainPagerState.selectedPage },
             mainContent = {
-                BackHandler(pagerState.currentPage != 0) {
+                val backToHomeEnabled by remember(pagerState) {
+                    derivedStateOf { pagerState.currentPage != 0 }
+                }
+                BackHandler(backToHomeEnabled) {
                     mainPagerState.handlePageChange(0)
                 }
                 HorizontalPager(
@@ -336,6 +342,10 @@ fun FeAppMain(
                     ),
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
+                  // 每页独立图层：切页滑动时整页走图层平移、栅格缓存复用，
+                  // 不再每帧重绘整页卡片/圆角裁剪。代价是多一份页大小的
+                  // 图层内存（常驻 3 页），换切页帧率。
+                  Box(Modifier.fillMaxSize().graphicsLayer { }) {
                     when (page) {
                         0 -> HomeScreen(
                             mode = currentMode,
@@ -392,6 +402,7 @@ fun FeAppMain(
                             },
                         )
                     }
+                  }
                 }
             },
         )

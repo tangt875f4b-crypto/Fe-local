@@ -29,11 +29,13 @@ val FePageSpringSpec: AnimationSpec<Float> =
 
 /**
  * 点按切页不用弹簧：弹簧初速随距离放大，跨 3 页时快到发虚重影，
- * 相邻页又硬。改 tween 按距离缩放时长，相邻约 300ms、跨 3 页约
- * 440ms 封顶，FastOutSlowIn 两头都缓，快但不顿挫、无过冲。
+ * 相邻页又硬。改 tween，动画段只滑最后 1 页约 260ms，FastOutSlowIn
+ * 两头都缓，快但不顿挫、无过冲。跨页先瞬跳相邻页，见 handlePageChange。
  */
 fun fePageTapSpec(distancePages: Float): AnimationSpec<Float> {
-    val durationMs = (220f + 80f * distancePages).roundToInt().coerceIn(280, 440)
+    // 跨页点按先瞬跳到目标页相邻页（见 handlePageChange），动画段
+    // 实际只滑 1 页，时长不再随总距离放大；260ms 快而不顿。
+    val durationMs = (200f + 60f * distancePages).roundToInt().coerceIn(240, 300)
     return tween(durationMillis = durationMs, easing = FastOutSlowInEasing)
 }
 
@@ -63,6 +65,16 @@ class FeMainPagerState(
         isNavigating = true
         val job = coroutineScope.launch {
             try {
+                // 跨 2 页以上点按不要滚过中间页：animateScrollToPage 会
+                // 依次滚过中间每张重页面（读取/自动完成各带 LazyColumn），
+                // 每张都在动画中途首次组装+触发数据加载，帧帧掉帧，
+                // 这是 2.4.1 切页仍卡的主因之一。先瞬跳到目标页相邻页，
+                // 再只动画最后 1 页，中间页根本不组装。
+                val current = pagerState.currentPage + pagerState.currentPageOffsetFraction
+                if (abs(targetPage - current) > 1.5f) {
+                    val staging = if (targetPage > current) targetPage - 1 else targetPage + 1
+                    pagerState.scrollToPage(staging)
+                }
                 val distancePages = abs(
                     targetPage - (pagerState.currentPage + pagerState.currentPageOffsetFraction)
                 )
