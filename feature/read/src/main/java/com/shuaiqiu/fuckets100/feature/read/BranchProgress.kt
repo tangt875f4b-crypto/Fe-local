@@ -46,14 +46,18 @@ internal fun isReadingPassage(category: String, typeName: String): Boolean =
  * 中英文句末标点（句号、感叹号、问号）处切分，标点保留在句末；没有句末标点
  * 时按行切分；切不出 2 句以上时原样返回一段。
  */
+private val SENTENCE_TAG_REGEX = Regex("<[^>]*>")
+private val SENTENCE_SPACE_REGEX = Regex("\\s+")
+private val SENTENCE_SPLIT_REGEX = Regex("(?<=[。！？.!?])\\s*")
+
 internal fun splitSentences(text: String): List<String> {
-    val cleaned = text
-        .replace(Regex("<[^>]*>"), " ")
-        .replace(Regex("\\s+"), " ")
+    // 正则只编译一次（原先每次调用现编译三条）；无标签时跳过标签替换。
+    val cleaned = (if ('<' in text) text.replace(SENTENCE_TAG_REGEX, " ") else text)
+        .replace(SENTENCE_SPACE_REGEX, " ")
         .trim()
     if (cleaned.isBlank()) return emptyList()
     val byPunctuation = cleaned
-        .split(Regex("(?<=[。！？.!?])\\s*"))
+        .split(SENTENCE_SPLIT_REGEX)
         .map { it.trim() }
         .filter { it.isNotEmpty() }
     if (byPunctuation.size > 1) return byPunctuation

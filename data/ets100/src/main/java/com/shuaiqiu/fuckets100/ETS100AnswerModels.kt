@@ -128,12 +128,17 @@ internal fun cleanOriginalText(text: String): String {
 
 internal fun cleanDisplayText(text: String, splitPipes: Boolean): String {
     if (text.isEmpty()) return ""
-    val pipeNormalized = if (splitPipes) text.replace("|", "\n") else text
-    return pipeNormalized
-        .replace(PARAGRAPH_BREAK_REGEX, "\n")
-        .replace(LINE_BREAK_REGEX, "\n")
-        .replace(HTML_TAG_REGEX, "")            // 移除其他 HTML 标签
-        .replace("\u200B", "")                    // 移除零宽空格
+    var result = if (splitPipes && '|' in text) text.replace("|", "\n") else text
+    // 三条 HTML 正则都以尖括号为前提：无标签的题干/答案（绝大多数）整段跳过，
+    // 结果与逐条 replace 完全一致，省掉逐题三遍正则扫描。
+    if ('<' in result) {
+        result = result
+            .replace(PARAGRAPH_BREAK_REGEX, "\n")
+            .replace(LINE_BREAK_REGEX, "\n")
+            .replace(HTML_TAG_REGEX, "")
+    }
+    if ('\u200B' in result) result = result.replace("\u200B", "")
+    return result
         .lines()
         .map { it.trim() }
         .filter { it.isNotEmpty() }
@@ -147,7 +152,8 @@ internal val questionOfficialOrderComparator =
     compareBy<ETS100AnswerReader.Question> { it.displayOrder ?: it.sectionOrder }.thenBy { it.sectionOrder }
 
 internal fun sortQuestionsByOfficialOrder(questions: List<ETS100AnswerReader.Question>): List<ETS100AnswerReader.Question> {
-    return questions.sortedWith(questionOfficialOrderComparator)
+    // 单题分支（单词/朗读整篇占多数）不用复制排序。
+    return if (questions.size < 2) questions else questions.sortedWith(questionOfficialOrderComparator)
 }
 
 /**

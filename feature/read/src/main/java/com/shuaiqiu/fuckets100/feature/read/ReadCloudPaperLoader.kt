@@ -324,7 +324,7 @@ private suspend fun parseOnlineHomework(
             val groupName = if (isVocab) "词汇PK" else "在线作业"
             pkJson.put("structure_type", "word_pk")
             File(cacheDir, "content.json").writeText(pkJson.toString())
-            val (questions, originalContent) = ETS100AnswerReader.parseContentJson(
+            val (questions, originalContent, nativeQuestions) = ETS100AnswerReader.parseContentJsonAndNative(
                 json = pkJson,
                 startIndex = 0,
                 category = "",
@@ -344,13 +344,14 @@ private suspend fun parseOnlineHomework(
                         originalContent = originalContent
                     )
                 )
-                // 同时留一份解析器原始题目：自动完成需要 entity_id/question_id
-                runCatching {
+                // 同时留一份解析器原始题目：自动完成需要 entity_id/question_id。
+                // 用同一次解析带回的原始数组，不再重复调 native 解析。
+                nativeQuestions?.let { raw ->
                     nativePackages.add(
                         ETS100CloudTemplate.PackageQuestions(
                             structureType = pkJson.optString("structure_type", "word_pk"),
                             groupName = groupName,
-                            questions = ETS100AnswerReader.parseContentNative(pkJson, "", ""),
+                            questions = raw,
                             order = nativePackages.size,
                         ),
                     )
@@ -509,7 +510,7 @@ private suspend fun parseZipContent(
         val content2Json = File(extractDir, "content2.json").takeIf { it.isFile }?.readText().orEmpty()
         // content.json 的 info.stid：官方逐题同步的 entity_id（后端 resolve_content_with_resolver 同口径）
         val stid = json.optJSONObject("info")?.optString("stid", "").orEmpty()
-        val (questions, originalContent) = ETS100AnswerReader.parseContentJson(
+        val (questions, originalContent, nativeQuestions) = ETS100AnswerReader.parseContentJsonAndNative(
             json = json,
             startIndex = startIndex,
             category = "",
@@ -518,19 +519,21 @@ private suspend fun parseZipContent(
             infoJson = infoJson,
             content2Json = content2Json,
         )
-        // 同时留一份解析器原始题目：整卷合并要把它们交给 parse_homework_set
-        runCatching {
+        // 同时留一份解析器原始题目：整卷合并要把它们交给 parse_homework_set。
+        // 用同一次解析带回的原始数组，不再重复调 native 解析；native 失败走
+        // 本地兜底时为 null，与旧写法第二次调用抛错被吞、不加包一致。
+        nativeQuestions?.let { raw ->
             nativePackages.add(
                 ETS100CloudTemplate.PackageQuestions(
                     structureType = structureType,
                     groupName = content.groupName,
-                    questions = ETS100AnswerReader.parseContentNative(json, infoJson, content2Json),
+                    questions = raw,
                     realId = content.realId ?: "",
                     order = contentIndex,
                     stid = stid,
                 ),
             )
-        }.onFailure { ReadCloudLog.warn("   └─ 记录原始题目失败（不影响解析）: ${it.message}") }
+        }
 
         if (questions.isEmpty()) {
             ReadCloudLog.warn("   └─ ⚠️ 未解析到任何题目！")

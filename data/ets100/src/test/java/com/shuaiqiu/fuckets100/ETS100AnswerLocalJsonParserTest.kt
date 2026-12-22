@@ -71,6 +71,15 @@ class ETS100AnswerLocalJsonParserTest {
     }
 
     @Test
+    fun cleanDisplayTextFastPathMatchesHtmlPath() {
+        // 无标签快路径与带标签路径结果口径一致：去标签、行 trim、空行丢弃。
+        assertEquals("attack", cleanDisplayText("  attack  ", splitPipes = false))
+        assertEquals("a\nb", cleanDisplayText("<p>a</p><p>b</p>", splitPipes = false))
+        assertEquals("a\nb", cleanDisplayText("a|b", splitPipes = true))
+        assertEquals("ab", cleanDisplayText("a\u200Bb", splitPipes = false))
+    }
+
+    @Test
     fun unknownTypeWithoutAnyContentParsesToZeroQuestions() {
         val questions = parse(
             """{"structure_type":"collector.brand_new_type","info":{"stid":"4","value":""}}"""

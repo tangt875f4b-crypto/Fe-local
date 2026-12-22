@@ -10,22 +10,7 @@ import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * ETS100 答案读取器
- * 负责从ETS100FileReader获取的阅读器读取和解析ETS100数据
- *
- * 使用示例:
- * val papers = ETS100AnswerReader.readPapers(context, currentMode)
- * for (paper in papers) {
- *     for (section in paper.sections) {
- *         for (question in section.questions) {
- *             println("${question.typeName}: ${question.questionText}")
- *         }
- *     }
- * }
- *
- * 喵~ 根据文档完善了解析逻辑，现在支持所有 5 种题目类型和 3 种 structure_type 喵！
- */
+/** ETS100 答案读取器：从 ETS100FileReader 读取并解析 ETS100 数据。 */
 object ETS100AnswerReader {
 
     private const val TAG = "ETS100AnswerReader"
@@ -167,13 +152,7 @@ object ETS100AnswerReader {
         val answer: String
     )
 
-    // 分类映射表 - 将API返回的category映射为可读的中文类型名
-    // 喵~ 根据文档这个映射是正确的喵！
-
-    // category 到 structure_type 的映射
-    // 用于当 content.json 中没有 structure_type 时 fallback
-    // 习题组 code_id 到 group_name 的映射
-    // 喵~ 根据文档，习题组有 7 种题型（st1-st7）喵！
+    // 习题组 code_id 到 group_name 的映射（st1-st7 共 7 种题型）
     internal val exerciseGroupCodeIdMap = mapOf(
         "st1" to "模仿朗读",
         "st2" to "听选信息",
@@ -559,7 +538,25 @@ object ETS100AnswerReader {
         content2Json: String = "",
         /** 本地模板目录里的 `res.json`：有则用 `op: apply_res_template` 补官方题号与逐题满分。 */
         resJson: String? = null,
-    ): Pair<List<Question>, String?> {
+    ): Pair<List<Question>, String?> =
+        parseContentJsonAndNative(json, startIndex, category, typeName, sectionCaption, infoJson, content2Json, resJson)
+            .let { it.first to it.second }
+
+    /**
+     * 同 [parseContentJson]，并带回解析器原始题目数组（native 失败走本地兜底时为 null）。
+     * 云端加载整卷合并要用原始数组，旧写法解析完再调一次 parseContentNative，
+     * 每份 content.json 的 native 解析跑两遍；此入口只跑一遍，结果一致。
+     */
+    fun parseContentJsonAndNative(
+        json: JSONObject,
+        startIndex: Int,
+        category: String,
+        typeName: String,
+        sectionCaption: String,
+        infoJson: String = "",
+        content2Json: String = "",
+        resJson: String? = null,
+    ): Triple<List<Question>, String?, org.json.JSONArray?> {
         val originalContent = ETS100AnswerLocalJsonParser.nativeOriginalContent(json)
 
         /** native 失败/返回空时的本地 JSON 兜底；解析出错时记日志并返回空列表。 */
@@ -581,7 +578,7 @@ object ETS100AnswerReader {
             // 兜底有题目就返回（跳过 applyResTemplateIfPossible，res 模板规范化也要走 .so）；
             // 兜底为空才重新抛原异常。
             val fallback = localFallback()
-            if (fallback.isNotEmpty()) return Pair(fallback, originalContent)
+            if (fallback.isNotEmpty()) return Triple(fallback, originalContent, null)
             // 兜底也为空：把内容形态写进异常消息，下次 feb 日志直接看到是哪种
             // 未识别的结构，不用再猜（单词/词汇题就是在这里被发现的）。
             val topKeys = mutableListOf<String>()
@@ -600,7 +597,7 @@ object ETS100AnswerReader {
                     "structure_type=${json.optString("structure_type", "")}"
             )
             val fallback = localFallback()
-            if (fallback.isNotEmpty()) return Pair(fallback, originalContent)
+            if (fallback.isNotEmpty()) return Triple(fallback, originalContent, native)
             // 兜底也为空：继续走 native 空映射，与旧行为一致（返回空题列表）。
         }
         val applied = ETS100AnswerLocalJsonParser.applyResTemplateIfPossible(native, json, resJson)
@@ -623,7 +620,7 @@ object ETS100AnswerReader {
             originalContent = originalContent,
             scoreOf = scoreOf,
         )
-        return Pair(questions, originalContent)
+        return Triple(questions, originalContent, native)
     }
 
     /**

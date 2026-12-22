@@ -21,7 +21,14 @@ internal object ETS100AnswerLocalJsonParser {
 
 /** 去掉题干开头的 `ets_th{数字}` 前缀（如 `ets_th1 What ...`）。 */
 private fun stripEtsThPrefix(text: String): String =
-    text.replace(ETS_PREFIX_REGEX, "")
+    if (text.startsWith("ets_th")) text.replace(ETS_PREFIX_REGEX, "") else text
+
+/** JSONObject 里的正整数（数字或数字字符串），无/非正返回 null。 */
+private fun optPositiveInt(obj: JSONObject, key: String): Int? = when (val raw = obj.opt(key)) {
+    is Number -> raw.toInt().takeIf { it > 0 }
+    is String -> parsePositiveInt(raw)
+    else -> null
+}
 
 /**
  * 纯 Kotlin 本地解析：直接按 content.json 的 structure_type 解析，不调任何 .so。
@@ -50,12 +57,6 @@ internal fun parseLocalContentJson(
     val questions = mutableListOf<ETS100AnswerReader.Question>()
     // info.topic：picture 题的题干；无 topic 时 picture 用“信息转述”，通用 std 兜底用 typeName。
     val topicText = cleanQuestionText(stripEtsThPrefix(info.optString("topic", "")))
-
-    fun optPositiveInt(obj: JSONObject, key: String): Int? = when (val raw = obj.opt(key)) {
-        is Number -> raw.toInt().takeIf { it > 0 }
-        is String -> parsePositiveInt(raw)
-        else -> null
-    }
 
     fun buildQuestion(
         index: Int,
@@ -321,12 +322,6 @@ internal fun parseWordQuestions(
     sectionCaption: String,
     originalContent: String?,
 ): List<ETS100AnswerReader.Question> {
-    fun optPositiveInt(obj: JSONObject, key: String): Int? = when (val raw = obj.opt(key)) {
-        is Number -> raw.toInt().takeIf { it > 0 }
-        is String -> parsePositiveInt(raw)
-        else -> null
-    }
-
     fun wordText(obj: JSONObject): String {
         for (key in arrayOf("word", "text", "content", "name", "title")) {
             val value = obj.optString(key, "").trim()
@@ -432,17 +427,18 @@ internal fun applyResTemplateIfPossible(
  */
 internal fun nativeOriginalContent(json: JSONObject): String? {
     val info = json.optJSONObject("info") ?: return null
-    val value = info.optString("value", "")
-        .takeIf { it.isNotBlank() }
-        ?.replace(HTML_TAG_STRIP_REGEX, "")
-        ?.trim()
+    val rawValue = info.optString("value", "").takeIf { it.isNotBlank() }
+    val value = (if (rawValue != null && '<' in rawValue) {
+        rawValue.replace(HTML_TAG_STRIP_REGEX, "")
+    } else {
+        rawValue
+    })?.trim()
     if (!value.isNullOrBlank()) return value
     val sublist = info.optJSONArray("sublist") ?: return null
     val sentences = (0 until sublist.length()).mapNotNull { index ->
         val item = sublist.optJSONObject(index) ?: return@mapNotNull null
-        val text = item.optString("text", "")
-            .replace(HTML_TAG_STRIP_REGEX, "")
-            .trim()
+        val rawText = item.optString("text", "")
+        val text = (if ('<' in rawText) rawText.replace(HTML_TAG_STRIP_REGEX, "") else rawText).trim()
         if (text.isEmpty()) return@mapNotNull null
         val seq = item.optString("seq", "").toIntOrNull() ?: (index + 1)
         seq to text

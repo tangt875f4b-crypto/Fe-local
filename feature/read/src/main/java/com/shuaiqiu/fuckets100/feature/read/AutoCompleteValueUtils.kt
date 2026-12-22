@@ -49,12 +49,20 @@ internal fun JSONArray?.toStringList(): List<String> {
     return result
 }
 
+private val WHITESPACE_REGEX = Regex("\\s+")
+
 /** 题干去 HTML：与后端 `_flatten_questions` 的纯文本口径一致。 */
 internal fun cleanHtml(text: String): String {
     if (text.isBlank()) return ""
-    val plain = android.text.Html.fromHtml(
-        text,
-        android.text.Html.FROM_HTML_MODE_LEGACY,
-    ).toString()
-    return plain.replace('\u00A0', ' ').replace(Regex("\\s+"), " ").trim()
+    // 无标签无实体的纯文本题干（绝大多数）不走 Html.fromHtml 逐题解析，
+    // 只做同样的空白归一；带标签/实体时行为与旧版完全一致。
+    val plain = if ('<' in text || '&' in text) {
+        android.text.Html.fromHtml(
+            text,
+            android.text.Html.FROM_HTML_MODE_LEGACY,
+        ).toString()
+    } else {
+        text
+    }
+    return plain.replace('\u00A0', ' ').replace(WHITESPACE_REGEX, " ").trim()
 }
