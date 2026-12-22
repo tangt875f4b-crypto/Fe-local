@@ -44,11 +44,9 @@ internal suspend fun loadCloudHomeworkListResult(
         return CloudHomeworkListResult.Failure("请登录E听说账号")
     }
 
-    // 本地版：只有明确选了云端模式才硬性要求云端库授权。本地模式下列表
-    // 走官方 ETS 接口，不依赖 .so；授权被拒（root 机上 .so 环境校验
-    // 失败，红条“运行环境或应用完整性异常”）只记日志，继续拉列表。
-    // 未保存过模式时默认 DEFAULT：云端模式只能由用户明确选择，不会
-    // 从检测里来，所以默认本地兜底是安全的。
+    // 本地版：所有模式（含云端）列表都走官方 ETS 接口，不依赖 .so；
+    // 授权被拒（root 机上 .so 环境校验失败，红条“运行时环境或应用
+    // 完整性异常”）只记日志，继续拉列表。未保存过模式时默认 DEFAULT。
     try {
         requireCloudAuthorizedOrLocalFallback(
             context,

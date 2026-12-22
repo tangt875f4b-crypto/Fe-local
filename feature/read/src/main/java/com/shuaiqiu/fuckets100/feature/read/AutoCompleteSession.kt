@@ -19,10 +19,9 @@ internal data class Session(var token: String, val parentId: String)
 /**
  * 会话：只复用已保存的 E 听说登录，不再访问 LastStudio 绑定会话。
  *
- * 本地版：只有明确选了云端模式才硬性要求云端库授权。本地模式下自动完成
- * 走官方 ETS 接口提交，不依赖 `.so`；授权被拒（root 机上 `.so` 环境
- * 校验失败）只记日志，继续；云端模式被拒时继续抛错。未保存过模式时
- * 默认 DEFAULT（云端模式只能由用户明确选择，不会从检测里来）。
+ * 本地版：所有模式（含云端）自动完成都走官方 ETS 接口提交，不依赖
+ * `.so`；授权被拒（root 机上 `.so` 环境校验失败）只记日志，继续。
+ * 未保存过模式时默认 DEFAULT。
  */
 internal suspend fun resolveSession(context: Context): Session {
     try {

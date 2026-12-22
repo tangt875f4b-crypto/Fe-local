@@ -57,8 +57,8 @@ internal suspend fun downloadAndParseCloudPaper(
     val cacheKey = cloudHomeworkCacheKey(status, homeworkInfo)
 
     try {
-        // 本地版：本地模式下授权被拒只记日志，继续下载解析（自动完成走官方
-        // ETS 接口 + 纯 Kotlin 模板，不依赖 .so）；云端模式仍硬性要求授权。
+        // 本地版：所有模式（含云端）授权被拒只记日志，继续下载解析
+        // （自动完成走官方 ETS 接口 + 纯 Kotlin 模板，不依赖 .so）。
         requireCloudAndResolverAuthorizedOrLocalFallback(
             context,
             SettingsManager.getSavedActivationMode() ?: ActivationMode.DEFAULT,
