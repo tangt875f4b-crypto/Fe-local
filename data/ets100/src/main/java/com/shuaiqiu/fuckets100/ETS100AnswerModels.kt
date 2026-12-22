@@ -138,8 +138,8 @@ internal fun cleanDisplayText(text: String, splitPipes: Boolean): String {
             .replace(HTML_TAG_REGEX, "")
     }
     if ('\u200B' in result) result = result.replace("\u200B", "")
-    return result
-        .lines()
+    // lineSequence 流式处理，不再为每行建中间 List。
+    return result.lineSequence()
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .joinToString("\n")

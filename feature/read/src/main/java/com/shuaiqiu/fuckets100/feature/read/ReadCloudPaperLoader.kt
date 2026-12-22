@@ -18,6 +18,8 @@ import com.shuaiqiu.fuckets100.ZipPasswordGenerator
 import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import com.shuaiqiu.fuckets100.requireCloudAndResolverAuthorizedOrLocalFallback
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -53,6 +55,19 @@ internal suspend fun downloadAndParseCloudPaper(
     status: String,
     cloudBaseUrl: String,
     onProgress: suspend (CloudHomeworkState.DownloadProgress?) -> Unit,
+): CloudPaperResult = withContext(Dispatchers.IO) {
+    // 下载/解压/JSON 与 native 解析全是阻塞活：整条流水线绑 IO，
+    // 不再跑在调用方的主线程上。onProgress 在 IO 线程回调，
+    // 界面侧回调里已自行切回 Main 更新状态；取消照常传播。
+    downloadAndParseCloudPaperIo(context, homeworkInfo, status, cloudBaseUrl, onProgress)
+}
+
+private suspend fun downloadAndParseCloudPaperIo(
+    context: Context,
+    homeworkInfo: ETS100ApiClient.HomeworkInfo,
+    status: String,
+    cloudBaseUrl: String,
+    onProgress: suspend (CloudHomeworkState.DownloadProgress?) -> Unit,
 ): CloudPaperResult {
     val cacheKey = cloudHomeworkCacheKey(status, homeworkInfo)
 
@@ -75,11 +90,12 @@ internal suspend fun downloadAndParseCloudPaper(
     var sourceOnlyPaper: ETS100AnswerReader.Paper? = null
     var cacheDir: File? = null
     try {
+        val cloudContents = homeworkInfo.contents.map { CloudContent(it.groupName, it.url) }
         val source = PaperSource.Cloud(
             status = status,
             homeworkIdentity = cloudHomeworkIdentity(homeworkInfo),
             baseUrl = cloudBaseUrl,
-            contents = homeworkInfo.contents.map { CloudContent(it.groupName, it.url) },
+            contents = cloudContents,
         )
         sourceOnlyPaper = ETS100AnswerReader.Paper(
             paperId = cacheKey.hashCode().toLong(),
@@ -94,11 +110,11 @@ internal suspend fun downloadAndParseCloudPaper(
             status,
             cloudHomeworkIdentity(homeworkInfo),
             cloudBaseUrl,
-            homeworkInfo.contents.map { CloudContent(it.groupName, it.url) }
+            cloudContents
         ).apply { mkdirs() }
-        val allSections = mutableListOf<ETS100AnswerReader.Section>()
+        val allSections = ArrayList<ETS100AnswerReader.Section>(homeworkInfo.contents.size)
         // 每包的解析器原始题目 + 官方挂载键（整卷合并用；见下方 officialMerge）
-        val nativePackages = mutableListOf<ETS100CloudTemplate.PackageQuestions>()
+        val nativePackages = ArrayList<ETS100CloudTemplate.PackageQuestions>(homeworkInfo.contents.size)
         var questionIndex = 0
 
         // 分类交给解析器（op: classify_homework），端侧不再自己判 set_type/pk

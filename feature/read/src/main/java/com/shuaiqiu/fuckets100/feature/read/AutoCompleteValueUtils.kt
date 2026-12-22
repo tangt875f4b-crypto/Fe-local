@@ -41,7 +41,7 @@ internal fun jsonInt(value: Any?): Int? = when (value) {
 
 internal fun JSONArray?.toStringList(): List<String> {
     if (this == null) return emptyList()
-    val result = mutableListOf<String>()
+    val result = ArrayList<String>(length())
     for (index in 0 until length()) {
         val text = jsonText(opt(index))
         if (text.isNotBlank()) result.add(text)

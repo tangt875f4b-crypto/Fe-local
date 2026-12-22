@@ -58,8 +58,7 @@ internal fun splitSentences(text: String): List<String> {
     if (cleaned.isBlank()) return emptyList()
     val byPunctuation = cleaned
         .split(SENTENCE_SPLIT_REGEX)
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
+        .mapNotNull { it.trim().takeIf { part -> part.isNotEmpty() } }
     if (byPunctuation.size > 1) return byPunctuation
     val byLine = cleaned.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
     return byLine.ifEmpty { listOf(cleaned) }

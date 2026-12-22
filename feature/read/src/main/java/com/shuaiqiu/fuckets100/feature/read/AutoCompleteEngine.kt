@@ -17,7 +17,9 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
@@ -75,7 +77,8 @@ internal class AutoCompleteEngine(
         onStage(stage(1, 15, totalQuestions = 0))
         currentCoroutineContext().ensureActive()
         val success = downloadPaper(homework, cloudBaseUrl)
-        val questions = buildAutoQuestions(success)
+        // 题目展开是纯 CPU 解析活，绑 Default 不堵主线程；onStage 仍在调用线程。
+        val questions = withContext(Dispatchers.Default) { buildAutoQuestions(success) }
         if (questions.isEmpty()) {
             throw AutoCompleteException("作业解析后没有任何题目，请确认该作业包含可作答的题型")
         }

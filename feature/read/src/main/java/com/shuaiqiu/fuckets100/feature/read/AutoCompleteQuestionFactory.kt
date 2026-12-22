@@ -70,8 +70,12 @@ internal fun buildAutoQuestions(success: CloudPaperResult.Success): List<AutoQue
             question
         }
     }
+    // 句切分只算一次：留痕与展开共用同一份结果，不重复切分整篇原文。
+    val sentencesByIndex = HashMap<Int, List<String>>()
+    fun sentencesOf(index: Int, question: AutoQuestion): List<String> =
+        sentencesByIndex.getOrPut(index) { readingSentencesOf(question, passageTexts) }
     // 朗读类留痕：分支名 / 题型 / category / 句数 / 同步口径，feb 日志一次看清。
-    for (question in prepared) {
+    for ((index, question) in prepared.withIndex()) {
         val readingish = "read" in question.category || "repeat" in question.category ||
             listOf("朗读", "复述", "跟读").any { it in question.typeName || it in question.sectionCaption }
         if (readingish) {
@@ -82,11 +86,11 @@ internal fun buildAutoQuestions(success: CloudPaperResult.Success): List<AutoQue
             }
             FeFileLog.line(
                 "📖 朗读分支 ${question.sectionCaption}：typeName=${question.typeName}，" +
-                    "category=${question.category}，句数=${readingSentencesOf(question, passageTexts).size}，$mode"
+                    "category=${question.category}，句数=${sentencesOf(index, question).size}，$mode"
             )
         }
     }
-    val expanded = expandReadingPassages(prepared, passageTexts)
+    val expanded = expandReadingPassages(prepared, passageTexts, sentencesByIndex)
     if (expanded.size != prepared.size) {
         FeFileLog.line("📖 朗读整篇按句展开：${prepared.size} 道题 -> ${expanded.size} 道题（逐句同步）")
     }
@@ -111,14 +115,15 @@ private fun isWholePassageRead(question: AutoQuestion): Boolean =
 private fun expandReadingPassages(
     questions: List<AutoQuestion>,
     passageTextBySection: Map<String, String>,
+    sentencesByIndex: Map<Int, List<String>> = emptyMap(),
 ): List<AutoQuestion> {
-    val expanded = mutableListOf<AutoQuestion>()
-    for (question in questions) {
+    val expanded = ArrayList<AutoQuestion>(questions.size)
+    for ((index, question) in questions.withIndex()) {
         if (!isReadingPassage(question.category, question.typeName)) {
             expanded.add(question)
             continue
         }
-        val sentences = readingSentencesOf(question, passageTextBySection)
+        val sentences = sentencesByIndex[index] ?: readingSentencesOf(question, passageTextBySection)
         if (sentences.size < 2) {
             expanded.add(question)
             continue

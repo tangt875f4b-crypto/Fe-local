@@ -54,7 +54,15 @@ internal fun parseLocalContentJson(
             parseWordQuestions(json, startIndex, category, typeName, sectionCaption, originalContent)
         )
     }
-    val questions = mutableListOf<ETS100AnswerReader.Question>()
+    // 按逐题数组长度预分配，免扩容拷贝（单题类型容量为 1）。
+    val questions = ArrayList<ETS100AnswerReader.Question>(
+        maxOf(
+            info.optJSONArray("question")?.length() ?: 0,
+            info.optJSONArray("xtlist")?.length() ?: 0,
+            info.optJSONArray("std")?.length() ?: 0,
+            1,
+        )
+    )
     // info.topic：picture 题的题干；无 topic 时 picture 用“信息转述”，通用 std 兜底用 typeName。
     val topicText = cleanQuestionText(stripEtsThPrefix(info.optString("topic", "")))
 
@@ -357,7 +365,7 @@ internal fun parseWordQuestions(
             entityId = entityId,
         )
 
-    val questions = mutableListOf<ETS100AnswerReader.Question>()
+    val questions = ArrayList<ETS100AnswerReader.Question>()
     var skipped = 0
     fun addWord(obj: JSONObject, parent: JSONObject? = null) {
         val text = wordText(obj).ifBlank { parent?.let { wordText(it) }.orEmpty() }
@@ -373,6 +381,7 @@ internal fun parseWordQuestions(
     for (key in arrayOf("word_question", "word_questions", "words", "word", "questions", "data")) {
         val array = json.optJSONArray(key) ?: continue
         if (array.length() == 0) continue
+        questions.ensureCapacity(array.length())
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
             val subQuestions = item.optJSONArray("question")
@@ -435,14 +444,16 @@ internal fun nativeOriginalContent(json: JSONObject): String? {
     })?.trim()
     if (!value.isNullOrBlank()) return value
     val sublist = info.optJSONArray("sublist") ?: return null
-    val sentences = (0 until sublist.length()).mapNotNull { index ->
-        val item = sublist.optJSONObject(index) ?: return@mapNotNull null
+    val pairs = ArrayList<Pair<Int, String>>(sublist.length())
+    for (index in 0 until sublist.length()) {
+        val item = sublist.optJSONObject(index) ?: continue
         val rawText = item.optString("text", "")
         val text = (if ('<' in rawText) rawText.replace(HTML_TAG_STRIP_REGEX, "") else rawText).trim()
-        if (text.isEmpty()) return@mapNotNull null
+        if (text.isEmpty()) continue
         val seq = item.optString("seq", "").toIntOrNull() ?: (index + 1)
-        seq to text
-    }.sortedBy { it.first }.map { it.second }
-    return sentences.joinToString(" ").takeIf { it.isNotBlank() }
+        pairs.add(seq to text)
+    }
+    pairs.sortBy { it.first }
+    return pairs.joinToString(" ") { it.second }.takeIf { it.isNotBlank() }
 }
 }
