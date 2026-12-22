@@ -1,6 +1,7 @@
 package com.shuaiqiu.fuckets100
 
 import android.util.Log
+import com.shuaiqiu.fuckets100.core.common.FeFileLog
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -64,6 +65,7 @@ internal fun parseLocalContentJson(
         content: ETS100AnswerReader.AnswerContent = ETS100AnswerReader.AnswerContent.Reading(originalContent.orEmpty()),
         displayOrder: Int? = startIndex + index + 1,
         sectionOrder: Int = index + 1,
+        entityId: String = "",
     ): ETS100AnswerReader.Question = ETS100AnswerReader.Question(
         order = startIndex + index + 1,
         sectionOrder = sectionOrder,
@@ -76,6 +78,7 @@ internal fun parseLocalContentJson(
         displayOrder = displayOrder,
         content = content,
         score = null,
+        entityId = entityId,
     )
 
     /** role / dialogue / 3q5a：遍历 info.question[]，ask 为题干，std[].value 为答案（保留全部）。 */
@@ -192,7 +195,7 @@ internal fun parseLocalContentJson(
         return questions.size > before
     }
 
-    /** read / repeat_essay：无答案，只展示模仿朗读原文。 */
+    /** read / repeat_essay / repeat_dialogue：无答案，只展示模仿朗读原文。 */
     fun parseReadItem() {
         questions.add(
             buildQuestion(
@@ -201,6 +204,47 @@ internal fun parseLocalContentJson(
                 answers = emptyList(),
                 originalText = originalContent,
             )
+        )
+    }
+
+    /**
+     * collector.word（单词或短语）：每个 content.json 就是一个词，
+     * info.value 是词/短语文本，info.stid 是该词的官方 entity_id，
+     * info.xh 是序号；没有 question/xtlist/std 数组（诊断包 37 个样本同形）。
+     * 旧通用兜底把它做成题面为占位词、无答案的朗读题，同步文本跟着错；
+     * 专门分支把词文本同时做题面与答案，逐词 sync 口径与单词跟读一致。
+     */
+    fun parseWordItem(): Boolean {
+        val word = cleanQuestionText(stripEtsThPrefix(info.optString("value", "")))
+        if (word.isBlank()) return false
+        val number = optPositiveInt(info, "xh")
+        questions.add(
+            buildQuestion(
+                index = 0,
+                questionText = word,
+                answers = listOf(word),
+                originalText = word,
+                displayOrder = number ?: (startIndex + 1),
+                sectionOrder = number ?: 1,
+                entityId = info.optString("stid", "").trim(),
+            )
+        )
+        return true
+    }
+
+    /** 未知/未解析类型的内容形态留痕：下轮诊断直接看字段，不用猜。 */
+    fun logContentShape(reason: String) {
+        val infoKeys = mutableListOf<String>()
+        val keyIter = info.keys()
+        while (keyIter.hasNext()) infoKeys.add(keyIter.next())
+        FeFileLog.line(
+            "⚠️ 解析器$reason：structure_type=$structureType，分支=$sectionCaption，" +
+                "info字段=${infoKeys.joinToString(",").take(160)}，" +
+                "question=${info.optJSONArray("question")?.length() ?: 0}，" +
+                "xtlist=${info.optJSONArray("xtlist")?.length() ?: 0}，" +
+                "std=${info.optJSONArray("std")?.length() ?: 0}，" +
+                "sublist=${info.optJSONArray("sublist")?.length() ?: 0}，" +
+                "value长度=${info.optString("value", "").length}"
         )
     }
 
@@ -216,10 +260,19 @@ internal fun parseLocalContentJson(
             originalText = originalContent,
         )
         // 未知朗读类变体（例如课文朗读的新 structure_type）：没有逐题数组，
-        // 只有 info.value 整篇原文。兜底成 1 道整篇朗读题，交给工厂按句展开，
+        // 只有 info.value 整篇原文。兜底成 1 道整篇题，题面与答案都用原文
+        // 本身（不用占位词，免得同步文本是占位词），交给工厂按句展开，
         // 不要解析成 0 题把整支作业跳过。
         if (!parsed && !originalContent.isNullOrBlank()) {
-            parseReadItem()
+            questions.add(
+                buildQuestion(
+                    index = 0,
+                    questionText = originalContent,
+                    answers = listOf(originalContent),
+                    originalText = originalContent,
+                    entityId = info.optString("stid", "").trim(),
+                )
+            )
         }
     }
 
@@ -239,8 +292,17 @@ internal fun parseLocalContentJson(
             originalText = originalContent,
         )
         ETS100AnswerReader.StructureType.COLLECTOR_READ,
-        ETS100AnswerReader.StructureType.COLLECTOR_REPEAT_ESSAY -> parseReadItem()
-        else -> parseGeneric()
+        ETS100AnswerReader.StructureType.COLLECTOR_REPEAT_ESSAY,
+        "collector.repeat_dialogue" -> parseReadItem()
+        "collector.word" -> if (!parseWordItem()) parseGeneric()
+        else -> {
+            logContentShape("未知 structure_type 走通用兜底")
+            parseGeneric()
+        }
+    }
+    if (questions.isEmpty()) {
+        // 解析成 0 题绝不误报完成：留全形态，调用方按未解析处理。
+        logContentShape("未解析出题目")
     }
     return sortQuestionsByOfficialOrder(questions)
 }
@@ -361,10 +423,30 @@ internal fun applyResTemplateIfPossible(
     return applied.resultArray ?: native
 }
 
-/** 从 content.json 抽"朗读原文"（info.value，去标签）。 */
-internal fun nativeOriginalContent(json: JSONObject): String? = json.optJSONObject("info")
-    ?.optString("value", "")
-    ?.takeIf { it.isNotBlank() }
-    ?.replace(HTML_TAG_STRIP_REGEX, "")
-    ?.trim()
+/**
+ * 从 content.json 抽"朗读原文"（info.value，去标签）。
+ *
+ * repeat_essay 的 info.value 有时为空（诊断包 11 个中 6 个），逐句文本只在
+ * info.sublist 的 text 字段里（带 seq 序号）；value 为空时按 seq 拼 sublist，
+ * 否则课文朗读逐句展开拿不到原文、整支只同步 1 次。
+ */
+internal fun nativeOriginalContent(json: JSONObject): String? {
+    val info = json.optJSONObject("info") ?: return null
+    val value = info.optString("value", "")
+        .takeIf { it.isNotBlank() }
+        ?.replace(HTML_TAG_STRIP_REGEX, "")
+        ?.trim()
+    if (!value.isNullOrBlank()) return value
+    val sublist = info.optJSONArray("sublist") ?: return null
+    val sentences = (0 until sublist.length()).mapNotNull { index ->
+        val item = sublist.optJSONObject(index) ?: return@mapNotNull null
+        val text = item.optString("text", "")
+            .replace(HTML_TAG_STRIP_REGEX, "")
+            .trim()
+        if (text.isEmpty()) return@mapNotNull null
+        val seq = item.optString("seq", "").toIntOrNull() ?: (index + 1)
+        seq to text
+    }.sortedBy { it.first }.map { it.second }
+    return sentences.joinToString(" ").takeIf { it.isNotBlank() }
+}
 }

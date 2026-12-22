@@ -31,7 +31,10 @@ import com.shuaiqiu.fuckets100.ETS100ApiClient
  * point 0 空转；若按句记账，不展开则 complete 永远卡在 1/N。
  */
 internal fun isReadingPassage(category: String, typeName: String): Boolean =
-    category in setOf("collector.repeat_essay", "repeat_essay") ||
+    category in setOf(
+        "collector.repeat_essay", "repeat_essay",
+        "collector.repeat_dialogue", "repeat_dialogue",
+    ) ||
         typeName.contains("课文朗读") ||
         typeName.contains("课文跟读") ||
         typeName.contains("逐句跟读") ||
