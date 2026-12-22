@@ -8,7 +8,12 @@ import androidx.compose.ui.unit.dp
 
 /**
  * COUI token，自研复刻 FinaSU 所用 COUI-Kit 原生预设（ColorOS 17 风格），
- * 不引第三方库。浅灰底 + 纯白卡靠色阶分层、无阴影，强调色 COUI 蓝。
+ * 不引第三方库。浅灰底 + 纯白卡靠色阶分层、无阴影。
+ *
+ * 去蓝化（用户反馈主题全蓝、蓝色丑）：选中态、主按钮、胶囊一律中性
+ * 黑白（浅色黑 90 底白字、深色白 90 底黑字，COUI 原 token 口径）；
+ * 强调蓝降饱和成蓝灰，只留链接与小面积点缀，不再当主题色铺满界面。
+ * 语义色绿、橙、红保留区分，不参与去蓝化。
  */
 object CouiTokens {
     // 浅色
@@ -18,8 +23,14 @@ object CouiTokens {
     val TextPrimary = Color(0xE6000000)
     val TextSecondary = Color(0x8A000000)
     val Hairline = Color(0x1F000000)
-    val Accent = Color(0xFF0080FF)
-    val AccentContainer = Color(0xFFE0F0FF)
+    // 选中态与主按钮：中性黑白，不用蓝
+    val SelectedContainer = Color(0xE6000000)
+    val OnSelectedContainer = Color(0xFFFFFFFF)
+    val SelectedContainerMuted = Color(0xFFE9EAEC)
+    // 强调蓝：降饱和蓝灰，只作链接与小面积点缀
+    val Accent = Color(0xFF3D6396)
+    val AccentContainer = Color(0xFFE8EEF5)
+    val Link = Accent
     // 深色
     val PageBackgroundDark = Color(0xFF000000)
     val SurfaceDark = Color(0xFF1E1E1E)
@@ -28,8 +39,14 @@ object CouiTokens {
     val TextPrimaryDark = Color(0xE6FFFFFF)
     val TextSecondaryDark = Color(0x8AFFFFFF)
     val HairlineDark = Color(0x33FFFFFF)
-    val AccentDark = Color(0xFF1A8CFF)
-    val AccentContainerDark = Color(0xFF0A2E4D)
+    // 选中态与主按钮：中性白黑，不用蓝
+    val SelectedContainerDark = Color(0xE6FFFFFF)
+    val OnSelectedContainerDark = Color(0xE6000000)
+    val SelectedContainerMutedDark = Color(0xFF2A2A2A)
+    // 强调蓝深色版：同为降饱和蓝灰，提亮保对比
+    val AccentDark = Color(0xFF8FB0D8)
+    val AccentContainerDark = Color(0xFF22344A)
+    val LinkDark = AccentDark
     // 语义色
     val Green = Color(0xFF00BD13)
     val Yellow = Color(0xFFFFB200)
@@ -54,16 +71,33 @@ val CouiShapes = Shapes(
 )
 
 /**
- * 在 materialKolor 生成的 scheme 上覆盖 COUI 表面/文字/强调色。
+ * 在 materialKolor 生成的 scheme 上覆盖 COUI 表面、文字与强调色。
  * 页面底走 surfaceContainer（Scaffold 默认），卡片走
- * surface/surfaceBright/surfaceContainerLow(Lowest/High)，调用方零改动。
+ * surface、surfaceBright、surfaceContainerLow(Lowest/High)，调用方零改动。
+ *
+ * primary 是中性黑白而非蓝：Material 组件默认的选中态、主按钮、开关、
+ * 滑杆、进度环因此不再一片蓝；secondary 同步中性灰，tertiary 只保留
+ * 降饱和蓝灰给小面积点缀。surfaceTint 跟随 primary，避免高程染色泛蓝。
  */
 fun ColorScheme.withCouiSurfaces(isDark: Boolean): ColorScheme = if (!isDark) {
     copy(
-        primary = CouiTokens.Accent,
-        onPrimary = Color.White,
-        primaryContainer = CouiTokens.AccentContainer,
-        onPrimaryContainer = CouiTokens.Accent,
+        primary = CouiTokens.SelectedContainer,
+        onPrimary = CouiTokens.OnSelectedContainer,
+        primaryContainer = CouiTokens.SelectedContainerMuted,
+        onPrimaryContainer = CouiTokens.TextPrimary,
+        inversePrimary = CouiTokens.TextPrimaryDark,
+        secondary = Color(0xFF5F6368),
+        onSecondary = Color.White,
+        secondaryContainer = CouiTokens.CardHigh,
+        onSecondaryContainer = CouiTokens.TextPrimary,
+        tertiary = CouiTokens.Accent,
+        onTertiary = Color.White,
+        tertiaryContainer = CouiTokens.AccentContainer,
+        onTertiaryContainer = CouiTokens.Accent,
+        error = CouiTokens.Red,
+        onError = Color.White,
+        errorContainer = Color(0xFFFDECEA),
+        onErrorContainer = Color(0xFF7A1F18),
         background = CouiTokens.PageBackground,
         onBackground = CouiTokens.TextPrimary,
         surface = CouiTokens.Card,
@@ -76,14 +110,29 @@ fun ColorScheme.withCouiSurfaces(isDark: Boolean): ColorScheme = if (!isDark) {
         surfaceContainerHighest = CouiTokens.CardHigh,
         onSurface = CouiTokens.TextPrimary,
         onSurfaceVariant = CouiTokens.TextSecondary,
+        outline = Color(0x33000000),
         outlineVariant = CouiTokens.Hairline,
+        surfaceTint = CouiTokens.SelectedContainer,
     )
 } else {
     copy(
-        primary = CouiTokens.AccentDark,
-        onPrimary = Color.White,
-        primaryContainer = CouiTokens.AccentContainerDark,
-        onPrimaryContainer = Color(0xFF7ABFFF),
+        primary = CouiTokens.SelectedContainerDark,
+        onPrimary = CouiTokens.OnSelectedContainerDark,
+        primaryContainer = CouiTokens.SelectedContainerMutedDark,
+        onPrimaryContainer = CouiTokens.TextPrimaryDark,
+        inversePrimary = CouiTokens.TextPrimary,
+        secondary = Color(0xFFB8BCC0),
+        onSecondary = Color(0xE6000000),
+        secondaryContainer = CouiTokens.CardHighDark,
+        onSecondaryContainer = CouiTokens.TextPrimaryDark,
+        tertiary = CouiTokens.AccentDark,
+        onTertiary = Color(0xE6000000),
+        tertiaryContainer = CouiTokens.AccentContainerDark,
+        onTertiaryContainer = CouiTokens.AccentDark,
+        error = Color(0xFFFF6B5E),
+        onError = Color(0xE6000000),
+        errorContainer = Color(0xFF4D1F1B),
+        onErrorContainer = Color(0xFFFFB4A8),
         background = CouiTokens.PageBackgroundDark,
         onBackground = CouiTokens.TextPrimaryDark,
         surface = CouiTokens.SurfaceDark,
@@ -96,6 +145,8 @@ fun ColorScheme.withCouiSurfaces(isDark: Boolean): ColorScheme = if (!isDark) {
         surfaceContainerHighest = CouiTokens.CardHighestDark,
         onSurface = CouiTokens.TextPrimaryDark,
         onSurfaceVariant = CouiTokens.TextSecondaryDark,
+        outline = Color(0x4DFFFFFF),
         outlineVariant = CouiTokens.HairlineDark,
+        surfaceTint = CouiTokens.SelectedContainerDark,
     )
 }

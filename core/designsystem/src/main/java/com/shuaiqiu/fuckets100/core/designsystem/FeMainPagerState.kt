@@ -1,7 +1,9 @@
 package com.shuaiqiu.fuckets100.core.designsystem
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,14 +16,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
- * SukiSU（Miuix PagerNavigationSpringSpec）同款思路：点按切页和手指甩动
- * 共用同一根弹簧。阻尼 0.9、刚度 1400，约 180ms 落定。
- * 点按和手势用同一动画，底栏和页面才会在同一时刻开始、同一时刻停。
+ * 手指甩动后的吸附弹簧。旧版刚度 1400、阻尼 0.9，起步加速度过大、
+ * 落定又太急，录屏里就是生硬加顿挫；放软到刚度 520、阻尼 0.95，
+ * 仍带一点手势惯性，但起步和停下都顺。
  */
 val FePageSpringSpec: AnimationSpec<Float> =
-    spring(dampingRatio = 0.9f, stiffness = 1400f)
+    spring(dampingRatio = 0.95f, stiffness = 520f)
+
+/**
+ * 点按切页不用弹簧：弹簧初速随距离放大，跨 3 页时快到发虚重影，
+ * 相邻页又硬。改 tween 按距离缩放时长，相邻约 300ms、跨 3 页约
+ * 440ms 封顶，FastOutSlowIn 两头都缓，快但不顿挫、无过冲。
+ */
+fun fePageTapSpec(distancePages: Float): AnimationSpec<Float> {
+    val durationMs = (220f + 80f * distancePages).roundToInt().coerceIn(280, 440)
+    return tween(durationMillis = durationMs, easing = FastOutSlowInEasing)
+}
 
 class FeMainPagerState(
     val pagerState: PagerState,
@@ -49,7 +63,13 @@ class FeMainPagerState(
         isNavigating = true
         val job = coroutineScope.launch {
             try {
-                pagerState.animateScrollToPage(targetPage, animationSpec = FePageSpringSpec)
+                val distancePages = abs(
+                    targetPage - (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                )
+                pagerState.animateScrollToPage(
+                    targetPage,
+                    animationSpec = fePageTapSpec(distancePages),
+                )
             } finally {
                 if (navJob === coroutineContext.job) {
                     isNavigating = false

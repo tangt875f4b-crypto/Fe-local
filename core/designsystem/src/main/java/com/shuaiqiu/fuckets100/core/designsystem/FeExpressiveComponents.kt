@@ -247,15 +247,30 @@ fun SegmentedColumn(
 ) {
     if (items.isEmpty()) return
 
+    val isCoui = LocalFeSkin.current == com.shuaiqiu.fuckets100.FeSkin.COUI
     Column(modifier = modifier) {
         if (title.isNotEmpty()) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (isCoui) {
+                    MaterialTheme.typography.labelMedium
+                } else {
+                    MaterialTheme.typography.titleSmall
+                },
+                color = if (isCoui) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
             )
         }
+        if (!isCoui) {
+            // Material 皮肤：恢复分段列表原形态（段间小间隙，无整卡容器）。
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                items.forEach { it() }
+            }
+        } else {
         // COUI 分组白卡：24dp 圆角白卡容器，行间 hairline 分隔。
         Column(
             modifier = Modifier
@@ -275,6 +290,7 @@ fun SegmentedColumn(
                 }
                 item()
             }
+        }
         }
     }
 }

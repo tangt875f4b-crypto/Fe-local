@@ -40,6 +40,7 @@ import com.shuaiqiu.fuckets100.feature.settings.GeneralSettingsScreen
 import com.shuaiqiu.fuckets100.feature.settings.DonateScreen
 import com.shuaiqiu.fuckets100.feature.settings.AboutScreen
 import com.shuaiqiu.fuckets100.ActivationMode
+import com.shuaiqiu.fuckets100.FeSkin
 import com.shuaiqiu.fuckets100.ChangyanWebLoginActivity
 import androidx.compose.ui.platform.LocalContext
 import com.shuaiqiu.fuckets100.feature.read.AnswerScreen
@@ -70,6 +71,7 @@ fun FeNavContainer(
     onPaletteStyleChanged: (PaletteStyle) -> Unit,
     onColorSpecChanged: (ColorSpec.SpecVersion) -> Unit,
     onAmoledChanged: (Boolean) -> Unit,
+    onSkinChanged: (FeSkin) -> Unit,
     onPredictiveBackChanged: (PredictiveBackAnimation) -> Unit,
     onPredictiveBackExitDirectionChanged: (PredictiveBackExitDirection) -> Unit,
     selectedRootPage: Int,
@@ -201,6 +203,7 @@ fun FeNavContainer(
                         onPaletteStyleChanged = onPaletteStyleChanged,
                         onColorSpecChanged = onColorSpecChanged,
                         onAmoledChanged = onAmoledChanged,
+                        onSkinChanged = onSkinChanged,
                         onPredictiveBackChanged = onPredictiveBackChanged,
                         onPredictiveBackExitDirectionChanged = onPredictiveBackExitDirectionChanged,
                     )

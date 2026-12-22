@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.shuaiqiu.fuckets100.FeSkin
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +46,19 @@ import androidx.compose.ui.unit.sp
  */
 
 // 参考图里的深藏青：Hero 卡底、选中胶囊、计数徽章、主按钮共用。
-val FeNavy: Color = CouiTokens.Accent
+val FeNavy: Color = Color(0xFF4D5E8A)
+
+/**
+ * 胶囊身份色随皮肤分支：Material 用深藏青；COUI 用中性 onSurface
+ * （浅色近黑、深色近白），不再整屏蓝。配对前景色见 [feOnAccentColor]。
+ */
+@Composable
+fun feAccentColor(): Color =
+    if (LocalFeSkin.current == FeSkin.COUI) MaterialTheme.colorScheme.onSurface else FeNavy
+
+@Composable
+fun feOnAccentColor(): Color =
+    if (LocalFeSkin.current == FeSkin.COUI) MaterialTheme.colorScheme.surface else Color.White
 
 // 筛选小胶囊：32dp 高。选中是实心藏青配白字，未选是 1dp 描边配透明底。
 @Composable
@@ -62,8 +75,8 @@ fun FeFilterChip(
         enabled = enabled,
         modifier = modifier.height(32.dp),
         shape = CircleShape,
-        color = if (selected) FeNavy else Color.Transparent,
-        contentColor = if (selected) Color.White else colors.onSurfaceVariant,
+        color = if (selected) feAccentColor() else Color.Transparent,
+        contentColor = if (selected) feOnAccentColor() else colors.onSurfaceVariant,
         border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Box(
@@ -84,14 +97,15 @@ fun FeFilterChip(
 fun FeBadge(
     text: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = FeNavy,
-    contentColor: Color = Color.White,
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
 ) {
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
+        // 未显式传色时随皮肤：Material 藏青白字，COUI 中性反色。
+        color = if (containerColor == Color.Unspecified) feAccentColor() else containerColor,
+        contentColor = if (contentColor == Color.Unspecified) feOnAccentColor() else contentColor,
     ) {
         Text(
             text = text,
@@ -117,8 +131,8 @@ fun FeCapsuleButton(
         modifier = modifier.height(48.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = FeNavy,
-            contentColor = Color.White,
+            containerColor = feAccentColor(),
+            contentColor = feOnAccentColor(),
         ),
         contentPadding = PaddingValues(horizontal = 24.dp),
         content = content,
@@ -180,7 +194,11 @@ fun FeIconTile(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = FeNavy,
+            tint = if (LocalFeSkin.current == FeSkin.COUI) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                FeNavy
+            },
             modifier = Modifier.size(22.dp),
         )
     }
@@ -202,11 +220,13 @@ fun FeHeroCard(
     titleIcon: ImageVector? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
+    // COUI 下 Hero 卡用中性炭黑，不再蓝；Material 保持藏青。
+    val heroColor = if (LocalFeSkin.current == FeSkin.COUI) Color(0xFF1C1C1E) else FeNavy
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(FeNavy)
+            .background(heroColor)
             .padding(20.dp),
     ) {
         Canvas(
@@ -235,7 +255,7 @@ fun FeHeroCard(
             Surface(
                 shape = CircleShape,
                 color = Color.White,
-                contentColor = FeNavy,
+                contentColor = heroColor,
             ) {
                 Text(
                     text = badgeText,

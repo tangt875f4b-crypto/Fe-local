@@ -105,6 +105,7 @@ import com.shuaiqiu.fuckets100.core.designsystem.TonalCard
 import com.shuaiqiu.fuckets100.core.designsystem.TopBarBackButton
 import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
 
+import com.shuaiqiu.fuckets100.FeSkin
 import com.shuaiqiu.fuckets100.PredictiveBackAnimation
 import com.shuaiqiu.fuckets100.PredictiveBackExitDirection
 
@@ -122,9 +123,11 @@ fun ThemeSettingsScreen(
     onAmoledChanged: ((Boolean) -> Unit)? = null,
     onPredictiveBackChanged: ((PredictiveBackAnimation) -> Unit)? = null,
     onPredictiveBackExitDirectionChanged: ((PredictiveBackExitDirection) -> Unit)? = null,
+    onSkinChanged: ((FeSkin) -> Unit)? = null,
     viewModel: ThemeSettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val skin = uiState.skin
     val isDarkMode = uiState.isDarkMode
     val isAutoDarkMode = uiState.isAutoDarkMode
     val useDynamicColor = uiState.useDynamicColor
@@ -191,6 +194,58 @@ fun ThemeSettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // 双皮肤切换（Material / COUI），切换立即生效，不用重启。
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "界面皮肤",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    FeSkin.entries.forEachIndexed { index, value ->
+                        ExpressiveToggleButton(
+                            checked = skin == value,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    viewModel.setSkin(value)
+                                    onSkinChanged?.invoke(value)
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { role = Role.RadioButton },
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                FeSkin.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                        ) {
+                            Text(value.displayName)
+                        }
+                    }
+                }
+                Text(
+                    text = if (skin == FeSkin.COUI) {
+                        "COUI：ColorOS 风格浅灰底白卡；下方种子色/动态色/调色板风格仅 Material 皮肤生效"
+                    } else {
+                        "Material：种子色与调色板风格生效，底栏为展开胶囊"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
             ThemePreviewCard()
 
             Spacer(Modifier.height(8.dp))

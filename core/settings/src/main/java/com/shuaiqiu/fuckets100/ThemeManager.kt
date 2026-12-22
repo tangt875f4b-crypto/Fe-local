@@ -114,6 +114,7 @@ object ThemeManager {
     private const val KEY_COLOR_SPEC = "color_spec"
     private const val KEY_AMOLED = "amoled"
     private const val KEY_KEY_COLOR = "key_color"
+    private const val KEY_SKIN = "fe_skin"
     
     private var prefs: SharedPreferences? = null
     
@@ -193,6 +194,16 @@ object ThemeManager {
 
     fun saveKeyColor(keyColor: Int) {
         prefs?.edit { putInt(KEY_KEY_COLOR, keyColor) }
+    }
+
+    /** 界面皮肤；无配置（旧版本升级）默认 COUI。 */
+    fun getSavedSkin(): FeSkin = enumValueOrDefault(
+        prefs?.getString(KEY_SKIN, FeSkin.COUI.name),
+        FeSkin.COUI,
+    )
+
+    fun saveSkin(skin: FeSkin) {
+        prefs?.edit { putString(KEY_SKIN, skin.name) }
     }
     
     // 获取莫奈系列主题

@@ -25,7 +25,7 @@ object AppIntegrityGuard {
      * Fe 本地版声明：仅供学习交流使用，不连接任何 LastStudio 服务。
      */
     const val PROPRIETARY_COMPLIANCE_DECLARATION: String =
-        "Fe 本地版（2.4.0-local）。非商业学习交流项目，仅供学习交流使用；" +
+        "Fe 本地版（2.4.1-local）。非商业学习交流项目，仅供学习交流使用；" +
             "本地模式读取本机 e听说资源，账号密码只存本机，不连接任何 LastStudio 服务。" +
             "不要用于正式考试作弊。"
 

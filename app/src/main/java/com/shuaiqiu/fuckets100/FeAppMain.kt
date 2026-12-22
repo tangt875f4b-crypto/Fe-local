@@ -120,6 +120,7 @@ fun FeAppMain(
     var paletteStyle by remember { mutableStateOf(ThemeManager.getSavedPaletteStyle()) }
     var colorSpec by remember { mutableStateOf(ThemeManager.getSavedColorSpec()) }
     var isAmoled by remember { mutableStateOf(ThemeManager.getSavedAmoled()) }
+    var skin by remember { mutableStateOf(ThemeManager.getSavedSkin()) }
     val systemDarkMode = isSystemInDarkTheme()
     val effectiveDarkMode = if (isAutoDarkMode) systemDarkMode else isDarkMode
 
@@ -279,6 +280,7 @@ fun FeAppMain(
         paletteStyle = paletteStyle,
         colorSpec = colorSpec,
         isAmoled = isAmoled,
+        skin = skin,
     ) {
         if (showOnboarding) {
             OnboardingScreen(
@@ -310,6 +312,7 @@ fun FeAppMain(
             onPaletteStyleChanged = { paletteStyle = it },
             onColorSpecChanged = { colorSpec = it },
             onAmoledChanged = { isAmoled = it },
+            onSkinChanged = { skin = it },
             onPredictiveBackChanged = { predictiveBackAnimation = it },
             onPredictiveBackExitDirectionChanged = { predictiveBackExitDirection = it },
             selectedRootPage = mainPagerState.selectedPage,
@@ -319,10 +322,14 @@ fun FeAppMain(
                 }
                 HorizontalPager(
                     state = pagerState,
-                    // SukiSU 的做法：4 个页全预加载（beyondViewportPageCount = 3），
-                    // 手指滑过去时不用现组装重页面；点按和甩动共用同一根弹簧落定。
-                    // 旧版只预加载 1 页，滑到读取页/自动完成页那一下现组装，是卡顿主因。
-                    beyondViewportPageCount = 3,
+                    // 只预加载相邻 1 页。旧版 4 页全预加载，四张重页面
+                    // （含两个 LazyColumn）常驻组合，主题/状态一变四页同帧
+                    // 重组绘制，是切页掉帧的主因。相邻页预加载保证滑动和
+                    // 点按相邻页不现组装；跨页点按有 380ms 以上动画时长
+                    // 摊开目标页首帧组装。各页数据都在 ViewModel 里，
+                    // 只有页内临时状态（列表滚动位置等）在离页超过 1 页
+                    // 后会重置。
+                    beyondViewportPageCount = 1,
                     flingBehavior = flingBehavior(
                         state = pagerState,
                         snapAnimationSpec = FePageSpringSpec,

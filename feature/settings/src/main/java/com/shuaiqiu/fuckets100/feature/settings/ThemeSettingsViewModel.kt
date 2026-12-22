@@ -3,6 +3,7 @@ package com.shuaiqiu.fuckets100.feature.settings
 import androidx.lifecycle.ViewModel
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
+import com.shuaiqiu.fuckets100.FeSkin
 import com.shuaiqiu.fuckets100.PredictiveBackAnimation
 import com.shuaiqiu.fuckets100.PredictiveBackExitDirection
 import com.shuaiqiu.fuckets100.SettingsManager
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class ThemeSettingsUiState(
+    val skin: FeSkin,
     val isDarkMode: Boolean,
     val isAutoDarkMode: Boolean,
     val useDynamicColor: Boolean,
@@ -30,6 +32,11 @@ data class ThemeSettingsUiState(
 class ThemeSettingsViewModel @Inject constructor() : ViewModel() {
     private val _uiState = MutableStateFlow(loadState())
     val uiState: StateFlow<ThemeSettingsUiState> = _uiState.asStateFlow()
+
+    fun setSkin(skin: FeSkin) {
+        ThemeManager.saveSkin(skin)
+        _uiState.update { it.copy(skin = skin) }
+    }
 
     fun setDisplayMode(autoDark: Boolean, dark: Boolean, amoled: Boolean) {
         ThemeManager.saveAutoDarkMode(autoDark)
@@ -73,6 +80,7 @@ class ThemeSettingsViewModel @Inject constructor() : ViewModel() {
 
     private companion object {
         fun loadState(): ThemeSettingsUiState = ThemeSettingsUiState(
+            skin = ThemeManager.getSavedSkin(),
             isDarkMode = ThemeManager.getSavedDarkMode(),
             isAutoDarkMode = ThemeManager.getSavedAutoDarkMode(),
             useDynamicColor = ThemeManager.getSavedDynamicColor(),

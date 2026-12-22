@@ -315,7 +315,7 @@ internal fun PackageCard(
                         progress = { rate.coerceIn(0f, 1f) },
                         modifier = Modifier.size(36.dp),
                         strokeWidth = 4.dp,
-                        color = if (rate >= 1f) CouiTokens.Green else CouiTokens.Accent,
+                        color = if (rate >= 1f) CouiTokens.Green else MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
                 }
@@ -334,7 +334,7 @@ internal fun PackageCard(
                 Button(
                     onClick = { onOpen(group) },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CouiTokens.Accent),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 ) {
                     Text(if (section == HomeworkSection.HISTORY) "查看记录" else "去完成")
                     Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
