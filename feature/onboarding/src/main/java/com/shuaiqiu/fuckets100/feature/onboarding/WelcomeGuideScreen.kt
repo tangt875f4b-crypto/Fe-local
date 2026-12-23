@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,15 +24,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,15 +40,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.shuaiqiu.fuckets100.core.designsystem.CouiTokens
-import com.shuaiqiu.fuckets100.core.designsystem.LocalFeSkin
-import com.shuaiqiu.fuckets100.FeSkin
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -309,263 +296,4 @@ private fun WelcomeGuidePage(
 
         Spacer(Modifier.weight(1f))
     }
-}
-
-/** 欢迎页：已有 fe_logo 大图 + 柔光底圆。 */
-@Composable
-private fun WelcomeVisual() {
-    Box(contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(190.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.tertiaryContainer,
-                            Color.Transparent,
-                        )
-                    )
-                )
-        )
-        Image(
-            painter = painterResource(R.drawable.fe_logo),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .size(128.dp)
-                .clip(RoundedCornerShape(32.dp)),
-        )
-    }
-}
-
-/** 作业集示意：练习集卡 + 三条分支 + 完成勾。 */
-@Composable
-private fun PackageCardVisual() {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // 练习集头
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Default.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                MockLine(width = 110.dp, height = 14.dp, strong = true)
-                Spacer(Modifier.height(7.dp))
-                MockLine(width = 72.dp, height = 10.dp, strong = false)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        // 分支行：两条已完成、一条待完成
-        MockBranchRow(done = true)
-        MockBranchRow(done = true)
-        MockBranchRow(done = false)
-    }
-}
-
-@Composable
-private fun MockBranchRow(done: Boolean) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Default.CheckCircle,
-            contentDescription = null,
-            tint = if (done) CouiTokens.Green
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        MockLine(width = 96.dp, height = 12.dp, strong = done)
-        Spacer(Modifier.weight(1f))
-        if (done) {
-            Text(
-                text = "95",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}
-
-/** 双主题示意：左右两半皮肤预览 + 中间切换胶囊。 */
-@Composable
-private fun ThemeVisual() {
-    val skin = LocalFeSkin.current
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 28.dp)
-            .height(190.dp)
-            .clip(RoundedCornerShape(24.dp))
-    ) {
-        Row(Modifier.fillMaxSize()) {
-            // Material 半：种子色调
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Default.LightMode,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "Material",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
-            // COUI 半：浅灰底白卡口径（深色下走深色 token）
-            val couiBg = if (MaterialTheme.colorScheme.background == CouiTokens.PageBackgroundDark) {
-                CouiTokens.SurfaceDark
-            } else {
-                CouiTokens.PageBackground
-            }
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-                    .background(couiBg),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Default.DarkMode,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(30.dp),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "COUI",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
-        // 当前皮肤标记胶囊
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 14.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = if (skin == FeSkin.COUI) "当前 COUI" else "当前 Material",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
-    }
-}
-
-/** 云更新示意：下载图标 + 进度条 + 版本胶囊。 */
-@Composable
-private fun CloudUpdateVisual() {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(96.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.tertiaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Default.CloudDownload,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(46.dp),
-            )
-        }
-        Spacer(Modifier.height(28.dp))
-        // 进度条示意
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(0.72f)
-                    .height(10.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MockLine(width = 64.dp, height = 11.dp, strong = false)
-            Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .background(CouiTokens.Green.copy(alpha = 0.16f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "新版本",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = CouiTokens.Green,
-                )
-            }
-        }
-    }
-}
-
-/** 示意文字条：强=主文字色，弱=次文字色。 */
-@Composable
-private fun MockLine(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, strong: Boolean) {
-    Box(
-        Modifier
-            .width(width)
-            .height(height)
-            .clip(CircleShape)
-            .background(
-                MaterialTheme.colorScheme.onSurface.copy(alpha = if (strong) 0.75f else 0.28f)
-            )
-    )
 }
