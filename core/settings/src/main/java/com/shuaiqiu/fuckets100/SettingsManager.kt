@@ -14,6 +14,7 @@ object SettingsManager {
     private const val KEY_ACTIVATION_MODE = "activation_mode"
     private const val KEY_LEGAL_ACCEPTED = "legal_accepted_v2"
     private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed_v1"
+    private const val KEY_WELCOME_GUIDE_SEEN = "welcome_guide_seen_v1"
     private const val KEY_AOSP_PREDICTIVE_BACK = "aosp_predictive_back"
     private const val KEY_PREDICTIVE_BACK_MODE = "predictive_back_mode"
     private const val KEY_PREDICTIVE_BACK_ANIMATION = "predictive_back_animation"
@@ -137,6 +138,21 @@ object SettingsManager {
 
     fun hasCompletedOnboarding(): Boolean {
         return prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
+    }
+
+    /**
+     * ColorOS 17 风格首次使用引导（欢迎页）是否已看过。
+     * 与激活向导 onboarding_completed 独立：老用户升级上来也显示一次，
+     * 看过或跳过后不再弹；设置页「使用引导」可重看。
+     */
+    fun hasSeenWelcomeGuide(): Boolean {
+        return prefs.getBoolean(KEY_WELCOME_GUIDE_SEEN, false)
+    }
+
+    fun saveWelcomeGuideSeen(seen: Boolean) {
+        prefs.edit {
+            putBoolean(KEY_WELCOME_GUIDE_SEEN, seen)
+        }
     }
 
     /**

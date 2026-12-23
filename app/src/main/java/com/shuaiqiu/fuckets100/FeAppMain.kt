@@ -24,6 +24,7 @@ import com.shuaiqiu.fuckets100.core.designsystem.FePageSpringSpec
 import com.shuaiqiu.fuckets100.core.designsystem.rememberFeMainPagerState
 import com.shuaiqiu.fuckets100.core.common.EtsAppVersion
 import com.shuaiqiu.fuckets100.feature.onboarding.OnboardingScreen
+import com.shuaiqiu.fuckets100.feature.onboarding.WelcomeGuideScreen
 import com.shuaiqiu.fuckets100.feature.account.FeAccountGate
 import com.shuaiqiu.fuckets100.feature.settings.AnnouncementDialog
 import com.shuaiqiu.fuckets100.feature.settings.VerificationDialog
@@ -134,6 +135,8 @@ fun FeAppMain(
     var verificationDialogStatus by remember { mutableStateOf<com.shuaiqiu.fuckets100.UpdateStatus?>(null) }
     var remoteStatus by remember { mutableStateOf(updateStatusRepository.remoteStatus) }
     var showOnboarding by remember { mutableStateOf(!SettingsManager.hasCompletedOnboarding()) }
+    // ColorOS 17 风格首次引导：独立标记，老用户升级也显示一次，看过不再弹
+    var showWelcomeGuide by remember { mutableStateOf(!SettingsManager.hasSeenWelcomeGuide()) }
     var showAnnouncementDialog by remember { mutableStateOf(false) }
 
     // 鐩戝惉鏇存柊鐘舵€?Flow锛岀‘淇濇瘡娆￠兘鑳芥敹鍒伴€氱煡鍠祣
@@ -302,7 +305,16 @@ fun FeAppMain(
         isAmoled = isAmoled,
         skin = skin,
     ) {
-        if (showOnboarding) {
+        if (showWelcomeGuide) {
+            // 独立全屏层，盖在激活向导/主页之上；关掉后新用户继续走激活向导，
+            // 老用户直接进主页。设置页重看也走这里，finish 时标记已看。
+            WelcomeGuideScreen(
+                onFinished = {
+                    SettingsManager.saveWelcomeGuideSeen(true)
+                    showWelcomeGuide = false
+                },
+            )
+        } else if (showOnboarding) {
             OnboardingScreen(
                 onFinished = {
                     showOnboarding = false
@@ -416,6 +428,7 @@ fun FeAppMain(
                             onNavigateGeneralSettings = { navigator.push(FeRoute.GeneralSettings) },
                             onNavigateThemeSettings = { navigator.push(FeRoute.ThemeSettings) },
                             onNavigateAbout = { navigator.push(FeRoute.About) },
+                            onShowWelcomeGuide = { showWelcomeGuide = true },
                             onNavigateAccount = { navigator.push(FeRoute.CloudActivation) },
                             etsLoggedIn = etsLoggedIn,
                             etsAccountLabel = etsAccountLabel,

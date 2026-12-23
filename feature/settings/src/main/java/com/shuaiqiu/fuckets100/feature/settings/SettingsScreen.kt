@@ -30,6 +30,7 @@ fun SettingsScreen(
     onNavigateGeneralSettings: () -> Unit,
     onNavigateThemeSettings: () -> Unit,
     onNavigateAbout: () -> Unit,
+    onShowWelcomeGuide: () -> Unit = {},
     onNavigateAccount: () -> Unit,
     etsLoggedIn: Boolean,
     etsAccountLabel: String?,
@@ -40,6 +41,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     // 云更新手动检查状态
     var checkingUpdate by remember { mutableStateOf(false) }
+    val currentVersionName = remember { CloudUpdateManager(context).currentVersionName() }
     var cloudUpdateStatus by remember { mutableStateOf<UpdateStatus?>(null) }
 
     ExpressiveScaffold(
@@ -95,6 +97,68 @@ fun SettingsScreen(
                                     contentDescription = "进入 e听说登录",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            },
+                        )
+                    },
+                ),
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            // 更新卡在上：版本信息 + 检查更新（弹窗版云更新），设置相关卡片在下。
+            SegmentedColumn(
+                title = "更新",
+                items = listOf(
+                    {
+                        SettingsSegmentedItem(
+                            index = 0,
+                            count = 1,
+                            icon = Icons.Default.SystemUpdate,
+                            title = "检查更新",
+                            supportingText = if (checkingUpdate) {
+                                "正在检查…"
+                            } else {
+                                "当前版本 $currentVersionName · 有新版直接在应用内下载安装"
+                            },
+                            onClick = {
+                                if (!checkingUpdate) {
+                                    checkingUpdate = true
+                                    scope.launch {
+                                        try {
+                                            val manager = CloudUpdateManager(context)
+                                            val info = manager.checkForUpdate()
+                                            if (info == null) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "已是最新版本 ${manager.currentVersionName()}",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            } else {
+                                                cloudUpdateStatus = UpdateStatus(
+                                                    isKillSwitch = false,
+                                                    showDialog = true,
+                                                    message = info.changelog.ifBlank {
+                                                        "发现新版本 ${info.versionName}"
+                                                    },
+                                                    isForce = info.force,
+                                                    updateUrl = info.apkUrl,
+                                                    noticeMessage = "",
+                                                    cloudVersionCode = info.versionCode,
+                                                    cloudVersionName = info.versionName,
+                                                    cloudSha256 = info.sha256,
+                                                )
+                                            }
+                                        } catch (e: Exception) {
+                                            Toast.makeText(
+                                                context,
+                                                "检查更新失败：${e.message ?: "网络异常"}",
+                                                Toast.LENGTH_LONG,
+                                            ).show()
+                                        } finally {
+                                            checkingUpdate = false
+                                        }
+                                    }
+                                }
                             },
                         )
                     },
@@ -172,53 +236,10 @@ fun SettingsScreen(
                         SettingsSegmentedItem(
                             index = 1,
                             count = 3,
-                            icon = Icons.Default.SystemUpdate,
-                            title = "检查更新",
-                            supportingText = if (checkingUpdate) {
-                                "正在检查…"
-                            } else {
-                                "云更新：有新版直接在应用内下载安装"
-                            },
-                            onClick = {
-                                if (!checkingUpdate) {
-                                    checkingUpdate = true
-                                    scope.launch {
-                                        try {
-                                            val manager = CloudUpdateManager(context)
-                                            val info = manager.checkForUpdate()
-                                            if (info == null) {
-                                                Toast.makeText(
-                                                    context,
-                                                    "已是最新版本 ${manager.currentVersionName()}",
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            } else {
-                                                cloudUpdateStatus = UpdateStatus(
-                                                    isKillSwitch = false,
-                                                    showDialog = true,
-                                                    message = info.changelog.ifBlank {
-                                                        "发现新版本 ${info.versionName}"
-                                                    },
-                                                    isForce = info.force,
-                                                    updateUrl = info.apkUrl,
-                                                    noticeMessage = "",
-                                                    cloudVersionCode = info.versionCode,
-                                                    cloudVersionName = info.versionName,
-                                                    cloudSha256 = info.sha256,
-                                                )
-                                            }
-                                        } catch (e: Exception) {
-                                            Toast.makeText(
-                                                context,
-                                                "检查更新失败：${e.message ?: "网络异常"}",
-                                                Toast.LENGTH_LONG,
-                                            ).show()
-                                        } finally {
-                                            checkingUpdate = false
-                                        }
-                                    }
-                                }
-                            },
+                            icon = Icons.Default.Slideshow,
+                            title = "使用引导",
+                            supportingText = "重看首次使用引导",
+                            onClick = onShowWelcomeGuide,
                         )
                     },
                     {
