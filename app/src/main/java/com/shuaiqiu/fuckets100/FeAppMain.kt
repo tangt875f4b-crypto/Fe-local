@@ -12,7 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -275,6 +278,20 @@ fun FeAppMain(
         snapshotFlow { pagerState.currentPage }.collect { mainPagerState.syncPage() }
     }
 
+    // 未访问过的页面先占位、落定后再组装：目标页首次组装 + ViewModel
+    // init + LaunchedEffect 数据加载全压在滑动动画中途，是切页顿挫和
+    // 文字重影（旧帧停留、新帧叠上）的主因。占位只画不透明背景，
+    // 滑动先顺滑完成，settled 后内容淡入；访问过的页保持组装，
+    // 之后来回切零组装成本。数据语义不变，只是首次加载推迟到落定。
+    var settledRootPage by remember { mutableIntStateOf(initialRootPage) }
+    var visitedRootPages by remember { mutableStateOf(setOf(initialRootPage)) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { settled ->
+            settledRootPage = settled
+            if (settled !in visitedRootPages) visitedRootPages = visitedRootPages + settled
+        }
+    }
+
     FeThemeWrapper(
         theme = currentTheme,
         isDarkMode = effectiveDarkMode,
@@ -328,24 +345,32 @@ fun FeAppMain(
                 }
                 HorizontalPager(
                     state = pagerState,
-                    // 只预加载相邻 1 页。旧版 4 页全预加载，四张重页面
-                    // （含两个 LazyColumn）常驻组合，主题/状态一变四页同帧
-                    // 重组绘制，是切页掉帧的主因。相邻页预加载保证滑动和
-                    // 点按相邻页不现组装；跨页点按有 380ms 以上动画时长
-                    // 摊开目标页首帧组装。各页数据都在 ViewModel 里，
-                    // 只有页内临时状态（列表滚动位置等）在离页超过 1 页
-                    // 后会重置。
-                    beyondViewportPageCount = 1,
+                    // 四页全常驻，但未访问页只是背景占位（见下），
+                    // 常驻成本只剩已访问页；访问过的页不再被 pager
+                    // 回收，来回切零重新组装。旧版全预加载卡是因为
+                    // 四页内容+数据加载在启动和切页时一起组装，
+                    // 现在首次组装推迟到各页第一次落定。
+                    beyondViewportPageCount = 3,
                     flingBehavior = flingBehavior(
                         state = pagerState,
                         snapAnimationSpec = FePageSpringSpec,
                     ),
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
-                  // 每页独立图层：切页滑动时整页走图层平移、栅格缓存复用，
-                  // 不再每帧重绘整页卡片/圆角裁剪。代价是多一份页大小的
-                  // 图层内存（常驻 3 页），换切页帧率。
-                  Box(Modifier.fillMaxSize().graphicsLayer { }) {
+                  // 不再套整页 graphicsLayer：2.4.2 实测录屏文字双影，
+                  // 图层栅格缓存与内容更新（加载态/进度）叠加时整页
+                  // 重栅格，反而拖帧。只给不透明背景防透叠，滑动由
+                  // pager 本身平移。
+                  val pageActivated = page in visitedRootPages || page == settledRootPage
+                  Box(
+                      Modifier
+                          .fillMaxSize()
+                          .background(MaterialTheme.colorScheme.background)
+                  ) {
+                    if (pageActivated) {
+                      val contentAlpha = remember(page) { Animatable(0f) }
+                      LaunchedEffect(page) { contentAlpha.animateTo(1f, tween(160)) }
+                      Box(Modifier.fillMaxSize().alpha(contentAlpha.value)) {
                     when (page) {
                         0 -> HomeScreen(
                             mode = currentMode,
@@ -401,6 +426,8 @@ fun FeAppMain(
                                 )
                             },
                         )
+                    }
+                      }
                     }
                   }
                 }

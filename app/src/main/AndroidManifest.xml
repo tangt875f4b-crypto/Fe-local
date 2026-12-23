@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 每日自动完成结果通知（运行时授权，没授则只有日志） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 云更新：下载新版后调系统安装器覆盖安装（需用户在系统设置逐应用授权） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- 仅声明需要读取版本信息的 ETS100 客户端，避免申请 QUERY_ALL_PACKAGES -->
     <queries>

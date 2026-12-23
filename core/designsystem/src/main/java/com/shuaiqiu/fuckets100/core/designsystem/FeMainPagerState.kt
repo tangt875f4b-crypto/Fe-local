@@ -1,7 +1,7 @@
 package com.shuaiqiu.fuckets100.core.designsystem
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
  * 仍带一点手势惯性，但起步和停下都顺。
  */
 val FePageSpringSpec: AnimationSpec<Float> =
-    spring(dampingRatio = 0.95f, stiffness = 520f)
+    spring(dampingRatio = 1f, stiffness = 380f)
 
 /**
  * 点按切页不用弹簧：弹簧初速随距离放大，跨 3 页时快到发虚重影，
@@ -35,8 +35,11 @@ val FePageSpringSpec: AnimationSpec<Float> =
 fun fePageTapSpec(distancePages: Float): AnimationSpec<Float> {
     // 跨页点按先瞬跳到目标页相邻页（见 handlePageChange），动画段
     // 实际只滑 1 页，时长不再随总距离放大；260ms 快而不顿。
-    val durationMs = (200f + 60f * distancePages).roundToInt().coerceIn(240, 300)
-    return tween(durationMillis = durationMs, easing = FastOutSlowInEasing)
+    // 260ms 太快：整页 260ms 横移一屏，录屏/肉眼都是文字重影。
+    // 放到约 320ms + 强调减速曲线（起步快、落定长尾缓），
+    // 接近 FinaSU/ColorOS 的切页观感，滑动距离每帧更小、不发虚。
+    val durationMs = (280f + 40f * distancePages).roundToInt().coerceIn(300, 360)
+    return tween(durationMillis = durationMs, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
 }
 
 class FeMainPagerState(

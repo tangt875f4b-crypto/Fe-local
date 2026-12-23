@@ -48,7 +48,7 @@ import com.shuaiqiu.fuckets100.core.common.AppBuildInfo
 import com.shuaiqiu.fuckets100.core.designsystem.TopBarBackButton
 import com.shuaiqiu.fuckets100.core.designsystem.expressiveTopAppBarColors
 
-private const val LOCAL_VERSION_LABEL = "Fe 本地版（2.4.2-local）"
+private const val LOCAL_VERSION_LABEL = "Fe 本地版（2.4.3-local）"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable

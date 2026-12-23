@@ -76,5 +76,11 @@ data class UpdateStatus(
     val verificationMessage: String = "",
     val donateEnabled: Boolean = true,
     val integrityCheckEnabled: Boolean = true,
-    val features: Map<String, Boolean> = emptyMap()
+    val features: Map<String, Boolean> = emptyMap(),
+    // 云更新（update.json）字段：cloudVersionCode>0 时更新弹窗走 App 内
+    // 下载+SHA-256 校验+系统安装器，updateUrl 即清单 apkUrl；
+    // 为 0 时保持旧行为（浏览器打开 updateUrl）。
+    val cloudVersionCode: Int = 0,
+    val cloudVersionName: String = "",
+    val cloudSha256: String = ""
 )

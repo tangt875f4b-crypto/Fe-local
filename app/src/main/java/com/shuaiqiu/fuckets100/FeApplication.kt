@@ -28,6 +28,7 @@ class FeApplication : Application(), Configuration.Provider {
     @Inject lateinit var remoteConfigManager: RemoteConfigManager
     @Inject lateinit var legalAgreementRepository: LegalAgreementRepository
     @Inject lateinit var updateStatusRepository: AppUpdateStatusRepository
+    @Inject lateinit var cloudUpdateManager: CloudUpdateManager
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
     // WorkManager 自定义初始化（Hilt 注入 Worker），Manifest 已移除默认 initializer。
@@ -77,6 +78,9 @@ class FeApplication : Application(), Configuration.Provider {
 
         // 检查远程配置
         checkRemoteConfig()
+
+        // 云更新启动静默检查（24h 节流，失败静默）
+        checkCloudUpdate()
 
         Log.d(TAG, "FeApplication onCreate | isSui: ${ShizukuRuntimeState.isSui}")
     }
@@ -140,6 +144,40 @@ class FeApplication : Application(), Configuration.Provider {
             } catch (e: RemoteConfigManager.NetworkException) {
                 // The account gate presents a retryable network error and preserves credentials.
                 Log.e(TAG, "远程配置获取失败: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * 云更新启动静默检查：拉仓库 update.json，有新版且未在 24h 节流内时，
+     * 经既有 updateStatusFlow 弹更新弹窗（App 内下载+校验+安装）。
+     * 网络失败静默，不打扰启动。
+     */
+    private fun checkCloudUpdate() {
+        applicationScope.launch {
+            try {
+                val info = cloudUpdateManager.checkForUpdate() ?: return@launch
+                if (!cloudUpdateManager.shouldPrompt(info)) {
+                    Log.i(TAG, "云更新 ${info.versionName} 在 24h 提示节流内，跳过弹窗")
+                    return@launch
+                }
+                cloudUpdateManager.markPrompted(info)
+                updateStatusRepository.setUpdateStatus(
+                    UpdateStatus(
+                        isKillSwitch = false,
+                        showDialog = true,
+                        message = info.changelog.ifBlank { "发现新版本 ${info.versionName}" },
+                        isForce = info.force,
+                        updateUrl = info.apkUrl,
+                        noticeMessage = "",
+                        cloudVersionCode = info.versionCode,
+                        cloudVersionName = info.versionName,
+                        cloudSha256 = info.sha256,
+                    )
+                )
+                Log.i(TAG, "云更新发现新版 ${info.versionName}(${info.versionCode})，已弹提示")
+            } catch (e: Exception) {
+                Log.w(TAG, "云更新检查失败（静默）: ${e.message}")
             }
         }
     }

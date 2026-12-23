@@ -14,6 +14,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import com.shuaiqiu.fuckets100.CloudUpdateManager
+import com.shuaiqiu.fuckets100.UpdateStatus
 import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveScaffold
 import com.shuaiqiu.fuckets100.core.designsystem.ExpressiveSegmentedListItem
 import com.shuaiqiu.fuckets100.core.designsystem.FeIconTile
@@ -35,6 +38,9 @@ fun SettingsScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // 云更新手动检查状态
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var cloudUpdateStatus by remember { mutableStateOf<UpdateStatus?>(null) }
 
     ExpressiveScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -147,7 +153,7 @@ fun SettingsScreen(
                     {
                         SettingsSegmentedItem(
                             index = 0,
-                            count = 2,
+                            count = 3,
                             icon = Icons.Default.BugReport,
                             title = "一键发诊断日志",
                             supportingText = "打包全部日志与状态，分享给 Muse 诊断",
@@ -165,7 +171,60 @@ fun SettingsScreen(
                     {
                         SettingsSegmentedItem(
                             index = 1,
-                            count = 2,
+                            count = 3,
+                            icon = Icons.Default.SystemUpdate,
+                            title = "检查更新",
+                            supportingText = if (checkingUpdate) {
+                                "正在检查…"
+                            } else {
+                                "云更新：有新版直接在应用内下载安装"
+                            },
+                            onClick = {
+                                if (!checkingUpdate) {
+                                    checkingUpdate = true
+                                    scope.launch {
+                                        try {
+                                            val manager = CloudUpdateManager(context)
+                                            val info = manager.checkForUpdate()
+                                            if (info == null) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "已是最新版本 ${manager.currentVersionName()}",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            } else {
+                                                cloudUpdateStatus = UpdateStatus(
+                                                    isKillSwitch = false,
+                                                    showDialog = true,
+                                                    message = info.changelog.ifBlank {
+                                                        "发现新版本 ${info.versionName}"
+                                                    },
+                                                    isForce = info.force,
+                                                    updateUrl = info.apkUrl,
+                                                    noticeMessage = "",
+                                                    cloudVersionCode = info.versionCode,
+                                                    cloudVersionName = info.versionName,
+                                                    cloudSha256 = info.sha256,
+                                                )
+                                            }
+                                        } catch (e: Exception) {
+                                            Toast.makeText(
+                                                context,
+                                                "检查更新失败：${e.message ?: "网络异常"}",
+                                                Toast.LENGTH_LONG,
+                                            ).show()
+                                        } finally {
+                                            checkingUpdate = false
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    },
+                    {
+                        SettingsSegmentedItem(
+                            index = 2,
+                            count = 3,
                             icon = Icons.Default.Info,
                             title = "关于 Fe",
                             supportingText = "应用信息与致谢",
@@ -179,6 +238,12 @@ fun SettingsScreen(
         }
     }
 
+    cloudUpdateStatus?.let { status ->
+        UpdateDialog(
+            status = status,
+            onDismiss = { cloudUpdateStatus = null },
+        )
+    }
 }
 
 @Composable

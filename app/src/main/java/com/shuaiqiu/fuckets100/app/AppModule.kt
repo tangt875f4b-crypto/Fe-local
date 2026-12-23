@@ -4,6 +4,7 @@ import android.content.Context
 import com.shuaiqiu.fuckets100.AvatarRepository
 import com.shuaiqiu.fuckets100.FeAccountAccess
 import com.shuaiqiu.fuckets100.AppUpdateStatusRepository
+import com.shuaiqiu.fuckets100.CloudUpdateManager
 import com.shuaiqiu.fuckets100.LegalAgreementRepository
 import com.shuaiqiu.fuckets100.RemoteContentRepository
 import com.shuaiqiu.fuckets100.RemoteConfigManager
@@ -39,6 +40,12 @@ object AppModule {
     @Provides
     @Singleton
     fun provideAppUpdateStatusRepository(): AppUpdateStatusRepository = AppUpdateStatusRepository()
+
+    @Provides
+    @Singleton
+    fun provideCloudUpdateManager(
+        @ApplicationContext context: Context,
+    ): CloudUpdateManager = CloudUpdateManager(context.applicationContext)
 
     @Provides
     @Singleton
