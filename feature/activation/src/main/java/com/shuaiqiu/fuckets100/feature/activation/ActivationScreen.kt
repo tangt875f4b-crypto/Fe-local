@@ -42,7 +42,7 @@ fun ActivationSettingsScreen(
     onModeSelected: (ActivationMode) -> Unit,
     onBack: () -> Unit,
     onNavigateToCloudActivation: () -> Unit,
-    onNavigateToRead: () -> Unit,
+    onNavigateToAuto: () -> Unit,
     viewModel: ActivationViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -252,7 +252,7 @@ fun ActivationSettingsScreen(
                                                         phone = cloudPhone,
                                                         onCloudAuthChanged = { viewModel.refresh(force = true) },
                                                         onNavigateToCloudActivation = onNavigateToCloudActivation,
-                                                        onNavigateToRead = onNavigateToRead,
+                                                        onNavigateToAuto = onNavigateToAuto,
                                                     )
                                                     else -> Row(
                                                         modifier = Modifier.fillMaxWidth(),

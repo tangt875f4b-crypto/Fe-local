@@ -20,11 +20,11 @@ object SettingsManager {
     private const val KEY_PREDICTIVE_BACK_ANIMATION = "predictive_back_animation"
     private const val KEY_PREDICTIVE_BACK_EXIT_DIRECTION = "predictive_back_exit_direction"
     private const val KEY_LOCAL_VERIFICATION_CODE = "local_verification_code"
-    private const val KEY_COMPACT_ANSWER_DISPLAY = "compact_answer_display"
-    private const val KEY_SKIP_CLOUD_READ_WARNING = "skip_cloud_read_warning"
     private const val KEY_DAILY_AUTO_ENABLED = "daily_auto_enabled"
     private const val KEY_DAILY_AUTO_TARGET_RATIO = "daily_auto_target_ratio"
     private const val KEY_DAILY_AUTO_LAST_SUCCESS_DATE = "daily_auto_last_success_date"
+    private const val KEY_DAILY_AUTO_NEXT_RUN_AT = "daily_auto_next_run_at"
+    private const val KEY_DAILY_AUTO_MODE_NOTIFY_DATE = "daily_auto_mode_notify_date"
     private const val KEY_LAST_SEEN_ANNOUNCEMENT = "last_seen_announcement_updated_at"
     private const val KEY_LAST_STUDIO_SKIPPED = "last_studio_skipped"
     
@@ -75,26 +75,6 @@ object SettingsManager {
         }
     }
     
-    fun saveCompactAnswerDisplay(enabled: Boolean) {
-        prefs.edit {
-            putBoolean(KEY_COMPACT_ANSWER_DISPLAY, enabled)
-        }
-    }
-
-    fun getCompactAnswerDisplay(): Boolean {
-        return prefs.getBoolean(KEY_COMPACT_ANSWER_DISPLAY, false)
-    }
-
-    fun saveSkipCloudReadWarning(enabled: Boolean) {
-        prefs.edit {
-            putBoolean(KEY_SKIP_CLOUD_READ_WARNING, enabled)
-        }
-    }
-
-    fun getSkipCloudReadWarning(): Boolean {
-        return prefs.getBoolean(KEY_SKIP_CLOUD_READ_WARNING, false)
-    }
-
     /** 每日自动完成开关（默认关；仅云端模式下调度器才会真正排任务）。 */
     fun saveDailyAutoEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_DAILY_AUTO_ENABLED, enabled) }
@@ -119,6 +99,26 @@ object SettingsManager {
 
     fun getDailyAutoLastSuccessDate(): String =
         prefs.getString(KEY_DAILY_AUTO_LAST_SUCCESS_DATE, "").orEmpty()
+
+    /**
+     * 下一次每日自动计划运行时间（epoch millis，0=无计划）。
+     * 调度器靠它判断是否已有未来计划，避免每次启动重排把任务推迟；
+     * 实际任务链以 WorkManager 为准，本值只是排程记录与核对依据。
+     */
+    fun saveDailyAutoNextRunAt(millis: Long) {
+        prefs.edit { putLong(KEY_DAILY_AUTO_NEXT_RUN_AT, millis) }
+    }
+
+    fun getDailyAutoNextRunAt(): Long =
+        prefs.getLong(KEY_DAILY_AUTO_NEXT_RUN_AT, 0L)
+
+    /** 「开关开但非云端模式」提示的日期（yyyy-MM-dd），每天最多提示一次。 */
+    fun saveDailyAutoModeNotifyDate(date: String) {
+        prefs.edit { putString(KEY_DAILY_AUTO_MODE_NOTIFY_DATE, date) }
+    }
+
+    fun getDailyAutoModeNotifyDate(): String =
+        prefs.getString(KEY_DAILY_AUTO_MODE_NOTIFY_DATE, "").orEmpty()
 
     fun saveLegalAccepted(accepted: Boolean) {
         prefs.edit {

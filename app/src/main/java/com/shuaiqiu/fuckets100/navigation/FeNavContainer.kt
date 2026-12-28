@@ -43,7 +43,6 @@ import com.shuaiqiu.fuckets100.ActivationMode
 import com.shuaiqiu.fuckets100.FeSkin
 import com.shuaiqiu.fuckets100.ChangyanWebLoginActivity
 import androidx.compose.ui.platform.LocalContext
-import com.shuaiqiu.fuckets100.feature.read.AnswerScreen
 import com.shuaiqiu.fuckets100.feature.read.DailyAutoScheduler
 import com.shuaiqiu.fuckets100.PredictiveBackAnimation
 import com.shuaiqiu.fuckets100.PredictiveBackExitDirection
@@ -59,8 +58,6 @@ fun FeNavContainer(
     predictiveBackExitDirection: PredictiveBackExitDirection,
     currentMode: ActivationMode,
     shizukuState: ShizukuState,
-    readAccessChecking: Boolean,
-    readAccessIssue: String?,
     onHomeRefreshRequested: () -> Unit,
     onActivationModeChanged: (ActivationMode) -> Unit,
     onSelectRootPage: (Int) -> Unit,
@@ -153,6 +150,7 @@ fun FeNavContainer(
                     }
                 }
                 entry<FeRoute.Activation> {
+                    val context = LocalContext.current
                     ActivationSettingsScreen(
                         currentMode = currentMode,
                         shizukuState = shizukuState,
@@ -160,19 +158,23 @@ fun FeNavContainer(
                         onModeSelected = { mode ->
                             SettingsManager.saveActivationMode(mode)
                             onActivationModeChanged(mode)
+                            // 模式一变就对齐每日自动排程：切到云端立即
+                            // 排上、切走立即取消，不等下次冷启动。
+                            DailyAutoScheduler.sync(context)
                         },
                         onBack = {
                             navigator.pop()
                             onHomeRefreshRequested()
                         },
                         onNavigateToCloudActivation = { navigator.push(FeRoute.CloudActivation) },
-                        onNavigateToRead = {
+                        onNavigateToAuto = {
                             navigator.popUntil { it is FeRoute.Main }
                             onSelectRootPage(1)
                         },
                     )
                 }
                 entry<FeRoute.CloudActivation> {
+                    val context = LocalContext.current
                     CloudActivationScreen(
                         onBack = navigator::pop,
                         createChangyanLoginIntent = { ctx ->
@@ -181,6 +183,7 @@ fun FeNavContainer(
                         onLoginSuccess = {
                             SettingsManager.saveActivationMode(ActivationMode.CLOUD)
                             onActivationModeChanged(ActivationMode.CLOUD)
+                            DailyAutoScheduler.sync(context)
                             cloudAuthRevision++
                             navigator.pop()
                         },
@@ -217,12 +220,6 @@ fun FeNavContainer(
                 }
                 entry<FeRoute.Legal> { LegalScreen(onBack = navigator::pop) }
                 entry<FeRoute.Donate> { DonateScreen(onBack = navigator::pop) }
-                entry<FeRoute.Answer> { route ->
-                    AnswerScreen(
-                        paperKey = route.paperKey,
-                        onBack = navigator::pop,
-                    )
-                }
                 entry<FeRoute.RemoteContent> { route ->
                     RemoteContentScreen(
                         content = RemoteContent(

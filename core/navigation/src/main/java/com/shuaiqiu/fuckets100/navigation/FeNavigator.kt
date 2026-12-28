@@ -15,12 +15,6 @@ class FeNavigator(initialRoute: FeRoute) {
     val backStack: SnapshotStateList<FeRoute> = mutableStateListOf(initialRoute)
 
     /**
-     * 由宿主在弹出路由时清理与该路由关联的资源（例如答题页的 Paper）。
-     * 放在这里而不是直接依赖具体存储，避免 navigation 层反向依赖业务层。
-     */
-    var onRouteRemoved: ((FeRoute) -> Unit)? = null
-
-    /**
      * Push a key onto the back stack.
      */
     fun push(route: FeRoute) {
@@ -44,8 +38,7 @@ class FeNavigator(initialRoute: FeRoute) {
         lastPopTime = currentTime
 
         if (backStack.size <= 1) return
-        val removed = backStack.removeLastOrNull()
-        removed?.let { onRouteRemoved?.invoke(it) }
+        backStack.removeLastOrNull()
     }
 
     /**
@@ -53,8 +46,7 @@ class FeNavigator(initialRoute: FeRoute) {
      */
     fun popUntil(predicate: (FeRoute) -> Boolean) {
         while (backStack.isNotEmpty() && !predicate(backStack.last())) {
-            val removed = backStack.removeAt(backStack.lastIndex)
-            onRouteRemoved?.invoke(removed)
+            backStack.removeAt(backStack.lastIndex)
         }
     }
 
@@ -67,7 +59,7 @@ class FeNavigator(initialRoute: FeRoute) {
 
     companion object {
         val Saver: Saver<FeNavigator, Any> = listSaver(
-            save = { it.backStack.filterNot { route -> route is FeRoute.Answer } },
+            save = { it.backStack.toList() },
             restore = { saved ->
                 // 恢复后的返回栈必须至少含有一个路由，否则 current() 为 null 会导致页面空白。
                 val routes = saved.ifEmpty { listOf(FeRoute.Main) }

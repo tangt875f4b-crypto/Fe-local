@@ -39,8 +39,8 @@ android {
         applicationId = "com.shuaiqiu.fuckets100"
         minSdk = 26
         targetSdk = 37
-        versionCode = 40
-        versionName = "2.4.3-local"
+        versionCode = 41
+        versionName = "2.4.4-local"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "EXPECTED_SIGNATURE_SHA256", "\"${expectedSignatureSha256 ?: "0".repeat(64)}\"")

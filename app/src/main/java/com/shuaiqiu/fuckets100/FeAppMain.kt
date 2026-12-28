@@ -37,15 +37,15 @@ import com.shuaiqiu.fuckets100.ChangyanWebLoginActivity
 import com.shuaiqiu.fuckets100.feature.home.HomeScreen
 import com.shuaiqiu.fuckets100.feature.shared.AccountInitialAvatar
 import com.shuaiqiu.fuckets100.feature.shared.EtsEightSeriesLocalModeDialog
-import com.shuaiqiu.fuckets100.feature.read.ReadScreen
 import com.shuaiqiu.fuckets100.feature.read.AutoCompleteScreen
+import com.shuaiqiu.fuckets100.feature.read.DailyAutoScheduler
 import com.shuaiqiu.fuckets100.navigation.FeNavContainer
 import com.shuaiqiu.fuckets100.navigation.FeNavigator
 import com.shuaiqiu.fuckets100.navigation.FeRoute
 import com.shuaiqiu.fuckets100.navigation.rememberFeNavigator
 
 private val rootTabRoutes =
-    listOf(Screen.Home.route, Screen.Read.route, Screen.Auto.route, Screen.Settings.route)
+    listOf(Screen.Home.route, Screen.Auto.route, Screen.Settings.route)
 
 private fun rootPageForRoute(route: String?): Int? = rootTabRoutes.indexOf(route).takeIf { it >= 0 }
 
@@ -98,12 +98,6 @@ fun FeAppMain(
         null
     }
     val navigator = rememberFeNavigator(FeRoute.Main)
-    // 答题页被弹出时释放对应 Paper，避免 navigation 层直接依赖 PaperStore。
-    LaunchedEffect(navigator) {
-        navigator.onRouteRemoved = { route ->
-            if (route is FeRoute.Answer) PaperStore.remove(route.paperKey)
-        }
-    }
     val initialRootPage = remember { rootPageForRoute(MainActivity.pendingTargetRoute) ?: 0 }
     val pagerState = rememberPagerState(initialPage = initialRootPage, pageCount = { rootTabRoutes.size })
     val mainPagerState = rememberFeMainPagerState(pagerState)
@@ -113,7 +107,6 @@ fun FeAppMain(
     var predictiveBackExitDirection by remember {
         mutableStateOf(SettingsManager.getPredictiveBackExitDirection())
     }
-    var compactAnswerDisplay by remember { mutableStateOf(SettingsManager.getCompactAnswerDisplay()) }
 
     val shizukuState = rememberShizukuState()
 
@@ -175,12 +168,6 @@ fun FeAppMain(
     var hasShownEtsCompatibilityWarning by remember { mutableStateOf(false) }
     var homeStatusRevision by remember { mutableIntStateOf(0) }
 
-    var readAccessChecking by remember { mutableStateOf(true) }
-    var readAccessIssue by remember { mutableStateOf<String?>(null) }
-    // Shizuku/Root 在 App 外手动授权不会产生任何回调，ON_RESUME 时递增以触发预检重算
-    var readAccessRefreshRevision by remember { mutableIntStateOf(0) }
-    var computedReadAccessRevision by remember { mutableIntStateOf(0) }
-
     LaunchedEffect(Unit) {
         if (currentMode != ActivationMode.CLOUD && !hasShownEtsCompatibilityWarning) {
             etsEightSeriesVersion = withContext(Dispatchers.IO) {
@@ -192,48 +179,9 @@ fun FeAppMain(
             }
         }
     }
-    suspend fun computeReadAccessIssue(): String? = withContext(Dispatchers.IO) {
-        when {
-            currentMode == ActivationMode.DEFAULT -> "尚未选择运行模式，请先完成激活配置"
-            currentMode == ActivationMode.CLOUD && !ETS100AuthManager.isLoggedIn(context) ->
-                "请登录E听说账号"
-            currentMode != ActivationMode.CLOUD && !PermissionsHelper.hasAllFilesAccess() ->
-                "缺少文件访问权限，无法读取本地答题数据"
-            currentMode == ActivationMode.SHIZUKU && !shizukuState.isRunning ->
-                "Shizuku 服务未运行，暂时无法读取本地答题数据"
-            currentMode == ActivationMode.SHIZUKU && !shizukuState.permissionGranted ->
-                "Shizuku 尚未授权，请先完成 Shizuku 授权"
-            currentMode == ActivationMode.ROOT && !RootManager.isRootAvailable(refresh = true) ->
-                "Root 权限尚未获取，暂时无法读取本地答题数据"
-            currentMode == ActivationMode.DIRECT_READ && !ZWCHelper.isDirectReadAvailable() ->
-                "漏洞直读尚未就绪，请先在激活页面测试可用性"
-            else -> null
-        }
-    }
-
-    // 进入读取页前先做一次统一预检，避免把未激活/未授权状态转化成底层异常。
-    LaunchedEffect(
-        currentMode,
-        accountOnline,
-        shizukuState.isRunning,
-        shizukuState.permissionGranted,
-        readAccessRefreshRevision,
-    ) {
-        // 仅由 ON_RESUME 触发的重算不进入 checking 态，保留旧结果直到新结果落定，避免读取页闪烁
-        val resumedOnlyRefresh = readAccessRefreshRevision != computedReadAccessRevision
-        computedReadAccessRevision = readAccessRefreshRevision
-        if (!resumedOnlyRefresh) {
-            readAccessChecking = true
-        }
-        readAccessIssue = computeReadAccessIssue()
-        readAccessChecking = false
-    }
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                // 从 Magisk/Shizuku 等外部完成授权返回时没有任何回调，强制重算读取预检
-                readAccessRefreshRevision++
                 currentMode = SettingsManager.getSavedActivationMode() ?: ShizukuManager.getCurrentActivationMode()
                 currentTheme = ThemeManager.getSavedTheme()
                 isDarkMode = ThemeManager.getSavedDarkMode()
@@ -245,7 +193,6 @@ fun FeAppMain(
                 isAmoled = ThemeManager.getSavedAmoled()
                 predictiveBackAnimation = SettingsManager.getPredictiveBackAnimation()
                 predictiveBackExitDirection = SettingsManager.getPredictiveBackExitDirection()
-                compactAnswerDisplay = SettingsManager.getCompactAnswerDisplay()
                 MainActivity.pendingTargetRoute?.let { route ->
                     MainActivity.pendingTargetRoute = null
                     handleTargetRoute(route, navigator, mainPagerState)
@@ -332,8 +279,6 @@ fun FeAppMain(
             predictiveBackExitDirection = predictiveBackExitDirection,
             currentMode = currentMode,
             shizukuState = shizukuState,
-            readAccessChecking = readAccessChecking,
-            readAccessIssue = readAccessIssue,
             onHomeRefreshRequested = { homeStatusRevision++ },
             onActivationModeChanged = { currentMode = it },
             onSelectRootPage = mainPagerState::handlePageChange,
@@ -357,12 +302,12 @@ fun FeAppMain(
                 }
                 HorizontalPager(
                     state = pagerState,
-                    // 四页全常驻，但未访问页只是背景占位（见下），
+                    // 三页全常驻，但未访问页只是背景占位（见下），
                     // 常驻成本只剩已访问页；访问过的页不再被 pager
                     // 回收，来回切零重新组装。旧版全预加载卡是因为
-                    // 四页内容+数据加载在启动和切页时一起组装，
+                    // 三页内容+数据加载在启动和切页时一起组装，
                     // 现在首次组装推迟到各页第一次落定。
-                    beyondViewportPageCount = 3,
+                    beyondViewportPageCount = 2,
                     flingBehavior = flingBehavior(
                         state = pagerState,
                         snapAnimationSpec = FePageSpringSpec,
@@ -397,33 +342,12 @@ fun FeAppMain(
                             },
                         )
 
-                        1 -> ReadScreen(
-                            currentMode = currentMode,
-                            accountOnline = accountOnline,
-                            readAccessChecking = readAccessChecking,
-                            readAccessIssue = readAccessIssue,
-                            onNavigateToActivation = {
-                                if (currentMode == ActivationMode.CLOUD) {
-                                    navigator.push(FeRoute.CloudActivation)
-                                } else {
-                                    navigator.push(FeRoute.Activation)
-                                }
-                            },
-                            onOpenPaperDetail = { paper ->
-                                navigator.push(FeRoute.Answer(PaperStore.put(paper)))
-                            },
-                            onOpenChangyanLogin = {
-                                context.startActivity(ChangyanWebLoginActivity.createIntent(context))
-                            },
-                            compactAnswerDisplay = compactAnswerDisplay,
-                        )
-
-                        2 -> AutoCompleteScreen(
+                        1 -> AutoCompleteScreen(
                             accountOnline = accountOnline,
                             onOpenCloudLogin = { navigator.push(FeRoute.CloudActivation) },
                         )
 
-                        3 -> SettingsScreen(
+                        2 -> SettingsScreen(
                             onNavigateActivation = { navigator.push(FeRoute.Activation) },
                             onNavigateGeneralSettings = { navigator.push(FeRoute.GeneralSettings) },
                             onNavigateThemeSettings = { navigator.push(FeRoute.ThemeSettings) },
@@ -483,6 +407,7 @@ fun FeAppMain(
                             showEtsCompatibilityDialog = false
                             SettingsManager.saveActivationMode(ActivationMode.CLOUD)
                             currentMode = ActivationMode.CLOUD
+                            DailyAutoScheduler.sync(context)
                         },
                         onContinueLocalMode = { showEtsCompatibilityDialog = false },
                     )

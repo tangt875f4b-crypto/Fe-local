@@ -116,7 +116,7 @@ object ETS100AnswerReader {
         /** 逐题官方 entity_id（单词/词汇题每词一个 id；为空时用 section 的 officialEntityId）。 */
         val entityId: String = ""
     ) {
-        // 兼容性别名 - ReadScreen 使用 question.question
+        // 兼容性别名 - 保留 question.question 入口
         val question: String get() = cleanQuestionText(questionText)
         val answer: String get() = answers.firstOrNull() ?: ""
         val answerList: List<String> get() = answers

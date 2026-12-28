@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
+import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.shuaiqiu.fuckets100.ActivationMode
 import com.shuaiqiu.fuckets100.CloudHomeworkState
@@ -21,14 +22,18 @@ import kotlinx.coroutines.CancellationException
 /**
  * 每日自动完成作业（云端模式专属）。
  *
- * 草案状态：2026-12-19 备好，未合入、未构建。合入位置：
- * feature/read/src/main/java/com/shuaiqiu/fuckets100/feature/read/
- * （引擎 AutoCompleteEngine 与列表 loader 都是本模块 internal，只能放这里。）
+ * 引擎 AutoCompleteEngine 与列表 loader 都是本模块 internal，
+ * 所以 Worker 只能放在 feature/read 同包。
  *
- * 门控顺序（任一不过直接结束本轮，不重试、不弹通知，只记汇总日志）：
- *   1. 开关未开（手动触发可绕过开关，仍受下面两条约束）
- *   2. 激活模式不是云端模式（用户要求：必须云端模式下使用）
- *   3. 今天已完整成功跑过一轮（手动触发可绕过）
+ * 门控顺序（任一不过直接结束本轮、不重试）：
+ *   1. 开关未开（手动触发可绕过开关，仍受下面两条约束；只记日志）
+ *   2. 激活模式不是云端模式（用户要求：必须云端模式下使用；
+ *      记日志 + 弹通知，不再静默跳过让用户以为开了没用）
+ *   3. 今天已完整成功跑过一轮（手动触发可绕过；只记日志）
+ *
+ * 调度是一次性任务链（见 DailyAutoScheduler）：每轮最终结束
+ * （成功或重试耗尽）后由本 Worker 排明天 19:30，retry 时不排，
+ * 避免链上堆重复任务。
  *
  * 只做当前作业（status=1）里的未完成分支；已完成（服务器 point>0 /
  * completeRate>=1 / 本地历史有官方回读分）跳过。单分支失败记日志继续
@@ -54,18 +59,38 @@ internal class DailyAutoCompleteWorker @AssistedInject constructor(
         // 还没防，见 README 合入清单 TODO）。
         if (!RUNNING.compareAndSet(false, true)) {
             DailyAutoLog.line("每日自动：已有自动任务在跑，本轮跳过")
+            // 每日任务被手动任务挡掉时也要续排明天，否则链就断了；
+            // 手动任务被挡则每日链还在，不用管。
+            if (!manual) DailyAutoScheduler.scheduleNextAfterRun(applicationContext)
             DailyAutoLog.flush(applicationContext)
             return Result.success()
         }
         try {
-            return runDaily(manual)
+            val result = runDaily(manual)
+            // 一次性任务链续排：retry 时本任务还会重跑，不排明天，
+            // 否则每次重试都在链尾多挂一个重复任务。
+            if (!manual && result !is ListenableWorker.Result.Retry) {
+                DailyAutoScheduler.scheduleNextAfterRun(applicationContext)
+                DailyAutoLog.flush(applicationContext)
+            }
+            return result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             Log.w(TAG, "每日自动异常", e)
             DailyAutoLog.line("每日自动异常：${e.message}")
+            if (runAttemptCount < MAX_RETRY) {
+                DailyAutoLog.flush(applicationContext)
+                return Result.retry()
+            }
+            DailyAutoNotifier.notify(
+                applicationContext,
+                "每日自动完成失败",
+                e.message ?: "执行异常，详见 etslocat 日志",
+            )
+            if (!manual) DailyAutoScheduler.scheduleNextAfterRun(applicationContext)
             DailyAutoLog.flush(applicationContext)
-            return if (runAttemptCount < MAX_RETRY) Result.retry() else Result.failure()
+            return Result.failure()
         } finally {
             RUNNING.set(false)
         }
@@ -84,8 +109,10 @@ internal class DailyAutoCompleteWorker @AssistedInject constructor(
         }
         val mode = SettingsManager.getSavedActivationMode()
         if (mode != ActivationMode.CLOUD) {
-            DailyAutoLog.line("每日自动：当前模式 ${mode?.name ?: "未选择"}，非云端模式，跳过")
+            val message = "当前模式 ${mode?.name ?: "未选择"}，不是云端模式，本轮未运行"
+            DailyAutoLog.line("每日自动：$message")
             DailyAutoLog.flush(context)
+            DailyAutoNotifier.notify(context, "每日自动完成未运行", message)
             return Result.success()
         }
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
@@ -130,6 +157,13 @@ internal class DailyAutoCompleteWorker @AssistedInject constructor(
             SettingsManager.saveDailyAutoLastSuccessDate(today)
             DailyAutoLog.line("每日自动：没有未完成分支，结束")
             DailyAutoLog.flush(context)
+            // 弹一条证明今晚确实跑过：以前静默结束，用户只看到
+            // 「开了根本不会做」，分不清是没跑还是没作业。
+            DailyAutoNotifier.notify(
+                context,
+                "每日自动完成已运行",
+                "当前没有未完成的作业",
+            )
             return Result.success()
         }
 

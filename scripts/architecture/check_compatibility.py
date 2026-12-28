@@ -60,7 +60,6 @@ def main() -> int:
         "data/account/src/main/java/com/shuaiqiu/fuckets100/FeSecureSessionStore.kt": [
             '"fe_account_secure"', '"refresh_token"', '"cached_session"', '"fe_account_refresh_v1"',
         ],
-        "feature/read/src/main/java/com/shuaiqiu/fuckets100/feature/read/ReadPageStateStore.kt": ['"read_page_state"'],
         "data/content/src/main/java/com/shuaiqiu/fuckets100/LegalAgreementRepository.kt": ['"fe_legal_agreement_cache"'],
     }
     for relative, needles in sources.items():
@@ -89,8 +88,8 @@ def main() -> int:
     app_gradle = read(root, "app/build.gradle.kts")
     for needle in (
         'applicationId = "com.shuaiqiu.fuckets100"',
-        "versionCode = 40",
-        'versionName = "2.4.3-local"',
+        "versionCode = 41",
+        'versionName = "2.4.4-local"',
         'EXPECTED_SIGNATURE_SHA256',
         'EXPECTED_PACKAGE_NAME',
     ):

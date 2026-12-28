@@ -167,41 +167,68 @@ internal fun PackageDetail(
 
 @Composable
 internal fun TargetCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewModel) {
-    val selected = state.selectedHomework
-    val total = selected?.totalScore?.takeIf { it > 0 }
-    val estimatedTarget = total?.let { it * state.targetRatio }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TargetControls(
+            state = state,
+            viewModel = viewModel,
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+/**
+ * 目标分控件（手动与每日自动共用同一档）：档位 chips 常显，
+ * 自定义输入默认折叠、点「自定义」才展开（当前是非档位值时自动展开），
+ * 预计分只在已勾选且有卷面总分时露一行，不再堆说明文字。
+ */
+@Composable
+internal fun TargetControls(
+    state: AutoCompleteUiState,
+    viewModel: AutoCompleteViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val percent = (state.targetRatio * 100).roundToInt()
+    val total = state.selectedHomework?.totalScore?.takeIf { it > 0 }
+    var customExpanded by remember { mutableStateOf(percent !in TARGET_PRESETS) }
+    var customText by remember(state.targetRatio) { mutableStateOf(percent.toString()) }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "目标分：${(state.targetRatio * 100).roundToInt()}% 卷面",
+                "目标分 $percent%",
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
             )
+            Box(modifier = Modifier.weight(1f))
+            TextButton(
+                onClick = { customExpanded = !customExpanded },
+                enabled = !state.isRunning,
+            ) { Text(if (customExpanded) "收起" else "自定义") }
+        }
+        if (total != null) {
             Text(
-                when {
-                    selected == null -> "请先在下方勾选要完成的分支"
-                    total == null -> "该作业未提供卷面总分，将以题目分值汇总"
-                    else -> "预计目标 ${formatScore(estimatedTarget ?: 0.0)} / ${formatScore(total)} 分（上限 95%）"
-                },
+                "预计 ${formatScore(total * state.targetRatio)} / ${formatScore(total)} 分",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(80, 85, 90, 95).forEach { percent ->
-                    FeFilterChip(
-                        selected = (state.targetRatio * 100).roundToInt() == percent,
-                        onClick = { viewModel.setTargetRatio(percent / 100f) },
-                        label = "$percent%",
-                        enabled = !state.isRunning,
-                    )
-                }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TARGET_PRESETS.forEach { preset ->
+                FeFilterChip(
+                    selected = percent == preset,
+                    onClick = {
+                        customExpanded = false
+                        viewModel.setTargetRatio(preset / 100f)
+                    },
+                    label = "$preset%",
+                    enabled = !state.isRunning,
+                )
             }
-            var customText by remember(state.targetRatio) {
-                mutableStateOf((state.targetRatio * 100).roundToInt().toString())
-            }
+        }
+        if (customExpanded) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -209,7 +236,7 @@ internal fun TargetCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewM
                 OutlinedTextField(
                     value = customText,
                     onValueChange = { customText = it.filter { c -> c.isDigit() }.take(3) },
-                    label = { Text("自定义 %") },
+                    label = { Text("自定义 %（30–95）") },
                     singleLine = true,
                     enabled = !state.isRunning,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -218,18 +245,16 @@ internal fun TargetCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewM
                 OutlinedButton(
                     onClick = {
                         customText.toIntOrNull()?.let { viewModel.setTargetRatio(it / 100f) }
+                        customExpanded = false
                     },
                     enabled = !state.isRunning && (customText.toIntOrNull() ?: 0) in 30..95,
                 ) { Text("应用") }
             }
-            Text(
-                "可填 30–95，上限 95% 卷面",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
+
+private val TARGET_PRESETS = listOf(80, 85, 90, 95)
 
 @Composable
 internal fun RunCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewModel) {

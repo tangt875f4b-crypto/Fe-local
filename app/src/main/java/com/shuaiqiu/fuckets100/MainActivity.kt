@@ -7,7 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +23,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 
 sealed class Screen(val route: String, val icon: ImageVector, val label: String) {
     object Home : Screen("home", Icons.Default.Home, "首页")
-    object Read : Screen("read", Icons.AutoMirrored.Filled.MenuBook, "答题")
     object Auto : Screen("auto", Icons.Default.AutoAwesome, "自动完成")
     object Settings : Screen("settings", Icons.Default.Settings, "设置")
 }

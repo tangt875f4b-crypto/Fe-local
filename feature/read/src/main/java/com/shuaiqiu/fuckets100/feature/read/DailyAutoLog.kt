@@ -49,6 +49,18 @@ internal object DailyAutoLog {
         }
     }
 
+    /**
+     * 同步落盘，给非协程的调度器用：排程/取消的日志必须当场写进
+     * etslocat，否则 Worker 永远不触发时缓冲随进程一起丢，
+     * 又回到「开了不做且零证据」。MediaStore 写一个小文件很快，
+     * 调用方都在启动/开关拨动等低频路径。
+     */
+    fun flushSync(context: Context) {
+        runCatching { writeFile(context) }.onFailure {
+            Log.w(TAG, "写每日自动日志失败：${it.message}")
+        }
+    }
+
     private fun writeFile(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val snapshot: List<String> = synchronized(lock) {

@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
@@ -50,7 +48,6 @@ private data class RootDestination(
 
 private val rootDestinations = listOf(
     RootDestination(Screen.Home, Icons.Filled.Home, Icons.Outlined.Home),
-    RootDestination(Screen.Read, Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
     RootDestination(Screen.Auto, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
     RootDestination(Screen.Settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 )

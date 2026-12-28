@@ -29,7 +29,7 @@ internal fun FeCloudActivationPanel(
     phone: String?,
     onCloudAuthChanged: () -> Unit,
     onNavigateToCloudActivation: () -> Unit,
-    onNavigateToRead: () -> Unit,
+    onNavigateToAuto: () -> Unit,
     viewModel: ActivationViewModel = hiltViewModel(),
 ) {
     val cloudColor = MaterialTheme.colorScheme.tertiary
@@ -70,7 +70,7 @@ internal fun FeCloudActivationPanel(
             ) {
                 Button(
                     onClick = {
-                        onNavigateToRead()
+                        onNavigateToAuto()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = cloudColor, contentColor = MaterialTheme.colorScheme.onTertiary),
                     modifier = Modifier.weight(1f).height(40.dp),
@@ -134,7 +134,7 @@ internal fun FeCloudActivationPanel(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "通过 ETS100 云端 API 在线获取作业列表和答案，无需本地文件",
+                    text = "通过 ETS100 云端 API 在线获取作业列表并自动完成，无需本地文件",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

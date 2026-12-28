@@ -38,18 +38,6 @@ class FeNavigatorCoreTest {
     }
 
     @Test
-    fun removedRouteCallbackReceivesPoppedRoute() {
-        val navigator = FeNavigator(FeRoute.Main)
-        var removed: FeRoute? = null
-        navigator.onRouteRemoved = { removed = it }
-        navigator.push(FeRoute.Answer("k"))
-
-        navigator.pop()
-
-        assertEquals(FeRoute.Answer("k"), removed)
-    }
-
-    @Test
     fun popUntilStopsAtMatchingRoute() {
         val navigator = FeNavigator(FeRoute.Main)
         navigator.push(FeRoute.Account)
@@ -62,10 +50,9 @@ class FeNavigatorCoreTest {
     }
 
     @Test
-    fun saverPersistsHierarchyAndDropsAnswerRoutes() {
+    fun saverPersistsHierarchy() {
         val navigator = FeNavigator(FeRoute.Main)
         navigator.push(FeRoute.About)
-        navigator.push(FeRoute.Answer("transient-paper"))
         navigator.push(FeRoute.Legal)
 
         val scope = SaverScope { true }

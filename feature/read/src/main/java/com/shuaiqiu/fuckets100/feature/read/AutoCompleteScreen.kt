@@ -25,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -38,10 +39,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +69,8 @@ fun AutoCompleteScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var multiSelect by remember { mutableStateOf(false) }
     var detailKey by remember { mutableStateOf<String?>(null) }
+    // 完成历史默认只露最近几条，展开状态留住，切页回来不重置。
+    var historyExpanded by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(accountOnline) {
         if (accountOnline) viewModel.loadHomeworks(true)
@@ -119,8 +124,7 @@ fun AutoCompleteScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item { DailyAutoCard(state, viewModel) }
-                    item { TargetCard(state, viewModel) }
+                    item { AutoSettingsCard(state, viewModel) }
                     item {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -176,37 +180,29 @@ fun AutoCompleteScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Box(modifier = Modifier.weight(1f))
-                            TextButton(
-                                onClick = { viewModel.loadHomeworks(accountOnline) },
-                                enabled = !state.isRunning && !state.isLoading,
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
-                                Text("刷新")
-                            }
-                        }
-                        Text(
-                            if (multiSelect) {
-                                "多选模式：已选 ${state.selectedHomeworks.size} 个分支，点下方按钮一键完成"
-                            } else {
-                                "点作业集进详情勾选分支，长按作业集或分支多选"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (state.section != HomeworkSection.HISTORY) {
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // 刷新只留顶栏图标；全选/清空并进标题行，不再单独占一行。
+                            if (state.section != HomeworkSection.HISTORY) {
                                 TextButton(
                                     onClick = { multiSelect = true; viewModel.selectAllUnfinished() },
                                     enabled = !state.isRunning,
                                 ) { Text("全选未完成") }
-                                TextButton(
-                                    onClick = viewModel::clearSelection,
-                                    enabled = !state.isRunning && state.selectedHomeworks.isNotEmpty(),
-                                ) { Text("清空勾选") }
+                                if (state.selectedHomeworks.isNotEmpty()) {
+                                    TextButton(
+                                        onClick = viewModel::clearSelection,
+                                        enabled = !state.isRunning,
+                                    ) { Text("清空") }
+                                }
                             }
                         }
+                        Text(
+                            if (multiSelect) {
+                                "多选模式：已选 ${state.selectedHomeworks.size} 个分支"
+                            } else {
+                                "点作业集选分支 · 长按多选"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     if (state.isLoading) {
                         item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
@@ -269,13 +265,31 @@ fun AutoCompleteScreen(
                     }
                     if (state.history.isNotEmpty()) {
                         item {
-                            Text(
-                                "完成历史",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "完成历史",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    "  ${state.history.size}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Box(modifier = Modifier.weight(1f))
+                                if (state.history.size > HISTORY_PREVIEW_COUNT) {
+                                    TextButton(
+                                        onClick = { historyExpanded = !historyExpanded },
+                                    ) { Text(if (historyExpanded) "收起" else "展开全部") }
+                                }
+                            }
                         }
-                        items(state.history, key = { "${it.homeworkId}-${it.completedAt}" }) { result ->
+                        val visibleHistory = if (historyExpanded) {
+                            state.history
+                        } else {
+                            state.history.take(HISTORY_PREVIEW_COUNT)
+                        }
+                        items(visibleHistory, key = { "${it.homeworkId}-${it.completedAt}" }) { result ->
                             HistoryRow(result)
                         }
                     }
@@ -285,31 +299,47 @@ fun AutoCompleteScreen(
     }
 }
 
-/** 顶部：每日自动做作业开关（分数在下方目标分卡填，手动与每日共用）。 */
+/** 完成历史默认露出的最近条数，其余点「展开全部」才显示。 */
+private const val HISTORY_PREVIEW_COUNT = 3
+
+/**
+ * 顶部合并卡：每日自动开关 + 目标分共用一档，一张卡说完，
+ * 不再两张大卡各占一截。开关与目标分仍走原 ViewModel 方法，逻辑不动。
+ */
 @Composable
-private fun DailyAutoCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewModel) {
+private fun AutoSettingsCard(state: AutoCompleteUiState, viewModel: AutoCompleteViewModel) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("每日自动做作业", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "仅云端模式每天晚上自动完成当前未完成作业，分数按下方目标分",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "每日自动做作业",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "每晚自动完成当前作业（云端）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Switch(
+                    checked = state.dailyAutoEnabled,
+                    onCheckedChange = viewModel::setDailyAutoEnabled,
+                    enabled = !state.isRunning,
                 )
             }
-            Switch(
-                checked = state.dailyAutoEnabled,
-                onCheckedChange = viewModel::setDailyAutoEnabled,
-                enabled = !state.isRunning,
-            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TargetControls(state = state, viewModel = viewModel)
         }
     }
 }
