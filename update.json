@@ -1,8 +1,13 @@
 {
-  "versionCode": 40,
-  "versionName": "2.4.3-local",
-  "apkUrl": "https://drive.google.com/uc?export=download&id=1OoTrrfBa9o6fSprMlRLG3UFqdE4apcsv",
-  "sha256": "f85c8bfc24c39a2474ae4899aa9d8acb773bffba1a725c96d9d50b146962f6e7",
-  "changelog": "切页动画优化，新增首次使用引导和云更新，设置页更新卡上移。",
+  "versionCode": 41,
+  "versionName": "2.4.4-local",
+  "apkUrl": "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk",
+  "apkUrls": [
+    "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk",
+    "https://hk.gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk",
+    "https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk"
+  ],
+  "sha256": "0d9a40cbb967ea50c1da8508023d9cd7c0985be7e40ffe4cb5b188c350af6eea",
+  "changelog": "删除读取答案栏，修复云端每日自动完成，简化自动完成界面，云更新改多镜像下载。",
   "force": false
 }
