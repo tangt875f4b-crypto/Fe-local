@@ -71,6 +71,9 @@ class CloudUpdateManager(context: Context) {
             versionCode = json.getInt("versionCode"),
             versionName = json.optString("versionName"),
             apkUrl = json.getString("apkUrl"),
+            apkUrls = json.optJSONArray("apkUrls")?.let { arr ->
+                List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
+            } ?: emptyList(),
             sha256 = json.optString("sha256").lowercase(),
             changelog = json.optString("changelog"),
             force = json.optBoolean("force", false),
@@ -113,20 +116,28 @@ class CloudUpdateManager(context: Context) {
         val dir = File(appContext.cacheDir, "updates").apply { mkdirs() }
         val target = File(dir, "Fe-${info.versionName}-${info.versionCode}.apk")
         val tmp = File(dir, target.name + ".part")
-        try {
-            downloadFollowingDriveConfirm(info.apkUrl, tmp, onProgress)
-            val actual = sha256Hex(tmp)
-            if (info.sha256.isNotBlank() && !actual.equals(info.sha256, ignoreCase = true)) {
-                throw IllegalStateException("SHA-256 校验失败（期望 ${info.sha256}，实际 $actual）")
+        // 多镜像依次尝试（FinaSU 同款顺序由清单 apkUrls 给出：
+        // gh-proxy.com -> hk.gh-proxy.com -> GitHub 直连），SHA 校验不变。
+        val candidates = (info.apkUrls + info.apkUrl).distinct()
+        var lastError: Exception? = null
+        for (candidate in candidates) {
+            try {
+                downloadFollowingDriveConfirm(candidate, tmp, onProgress)
+                val actual = sha256Hex(tmp)
+                if (info.sha256.isNotBlank() && !actual.equals(info.sha256, ignoreCase = true)) {
+                    throw IllegalStateException("SHA-256 校验失败（期望 ${info.sha256}，实际 $actual）")
+                }
+                if (target.exists()) target.delete()
+                check(tmp.renameTo(target)) { "下载文件落盘失败" }
+                Log.i(TAG, "云更新下载完成: $candidate sha256=$actual")
+                return@withContext target
+            } catch (e: Exception) {
+                Log.w(TAG, "云更新镜像失败，试下一个: $candidate", e)
+                tmp.delete()
+                lastError = e
             }
-            if (target.exists()) target.delete()
-            check(tmp.renameTo(target)) { "下载文件落盘失败" }
-            Log.i(TAG, "云更新下载完成: ${target.absolutePath} sha256=$actual")
-            target
-        } catch (e: Exception) {
-            tmp.delete()
-            throw e
         }
+        throw lastError ?: IllegalStateException("云更新下载失败")
     }
 
     /** 是否已获得「安装未知应用」授权（Android 8+ 按应用授权）。 */
