@@ -88,8 +88,8 @@ def main() -> int:
     app_gradle = read(root, "app/build.gradle.kts")
     for needle in (
         'applicationId = "com.shuaiqiu.fuckets100"',
-        "versionCode = 41",
-        'versionName = "2.4.4-local"',
+        "versionCode = 42",
+        'versionName = "2.4.5-local"',
         'EXPECTED_SIGNATURE_SHA256',
         'EXPECTED_PACKAGE_NAME',
     ):

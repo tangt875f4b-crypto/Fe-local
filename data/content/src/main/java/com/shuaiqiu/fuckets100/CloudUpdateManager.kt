@@ -36,8 +36,14 @@ class CloudUpdateManager(context: Context) {
 
     companion object {
         private const val TAG = "CloudUpdate"
-        const val MANIFEST_URL =
-            "https://raw.githubusercontent.com/tangt875f4b-crypto/Fe-local/main/update.json"
+        // 清单地址多镜像依次尝试：raw.githubusercontent.com 国内常连不上
+        // （2.4.3 实测检查更新直接 failed to connect），先走 gh-proxy 镜像，
+        // 再 hk 镜像，最后 raw 直连兜底。
+        val MANIFEST_URLS = listOf(
+            "https://gh-proxy.com/https://raw.githubusercontent.com/tangt875f4b-crypto/Fe-local/main/update.json",
+            "https://hk.gh-proxy.com/https://raw.githubusercontent.com/tangt875f4b-crypto/Fe-local/main/update.json",
+            "https://raw.githubusercontent.com/tangt875f4b-crypto/Fe-local/main/update.json",
+        )
         private const val PREFS_NAME = "fe_cloud_update"
         private const val KEY_LAST_PROMPT_AT = "last_prompt_at"
         private const val KEY_LAST_PROMPT_CODE = "last_prompt_code"
@@ -63,10 +69,23 @@ class CloudUpdateManager(context: Context) {
      * 网络/解析失败抛异常，由调用方决定静默（启动检查）还是提示（手动检查）。
      */
     suspend fun checkForUpdate(): CloudUpdateInfo? = withContext(Dispatchers.IO) {
-        // raw 有 CDN 缓存，加时间戳绕过，清单更新后同学能尽快拿到。
-        val url = "$MANIFEST_URL?t=${System.currentTimeMillis() / 60_000}"
-        val text = httpGetText(url)
-        val json = JSONObject(text)
+        // 清单多镜像依次尝试（gh-proxy -> hk.gh-proxy -> raw 直连），
+        // 任一成功即用；全部失败抛最后一个异常。
+        // 加分钟级时间戳绕过 CDN 缓存，清单更新后同学能尽快拿到。
+        var lastError: Exception? = null
+        var text: String? = null
+        for (base in MANIFEST_URLS) {
+            try {
+                text = httpGetText("$base?t=${System.currentTimeMillis() / 60_000}")
+                break
+            } catch (e: Exception) {
+                Log.w(TAG, "云更新清单镜像失败，试下一个: $base", e)
+                lastError = e
+            }
+        }
+        val manifestText = text
+            ?: throw lastError ?: IllegalStateException("云更新清单拉取失败")
+        val json = JSONObject(manifestText)
         val info = CloudUpdateInfo(
             versionCode = json.getInt("versionCode"),
             versionName = json.optString("versionName"),
