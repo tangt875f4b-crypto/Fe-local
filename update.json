@@ -1,13 +1,13 @@
 {
-  "versionCode": 41,
-  "versionName": "2.4.4-local",
-  "apkUrl": "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk",
+  "versionCode": 42,
+  "versionName": "2.4.5-local",
+  "apkUrl": "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk",
   "apkUrls": [
-    "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk",
-    "https://hk.gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk",
-    "https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.4-local-26dd8e2cb5b/Fe_2.4.4-local-resigned.apk"
+    "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk",
+    "https://hk.gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk",
+    "https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk"
   ],
-  "sha256": "0d9a40cbb967ea50c1da8508023d9cd7c0985be7e40ffe4cb5b188c350af6eea",
-  "changelog": "删除读取答案栏，修复云端每日自动完成，简化自动完成界面，云更新改多镜像下载。",
+  "sha256": "cc4eec6c9ddc2afef275a1f74b8c9ff953f88ee8f64a5d58fd84362de0978820",
+  "changelog": "修复检查更新：清单地址改多镜像依次尝试（gh-proxy、hk.gh-proxy、直连），国内不再因连不上 raw 而检测不到更新。注意：2.4.3 及更旧版本清单地址写死，仍检测不到，需手动装一次本版，之后云更新正常。",
   "force": false
 }
