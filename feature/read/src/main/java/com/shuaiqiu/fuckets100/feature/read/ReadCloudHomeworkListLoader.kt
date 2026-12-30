@@ -64,6 +64,17 @@ internal suspend fun loadCloudHomeworkListResult(
     var parentId: String
     var candidateAccounts: List<JSONObject> = emptyList()
     if (isLocalLogin) {
+        // 2026-12-30：拉列表前先复用 e听说登录态。旧实现直接用 Fe 自存
+        // token，用户在 e听说重登后 Fe 这份已失效，列表 20004 后走续期、
+        // 最终账号密码重登把 e听说顶掉。复用成功则与 e听说同会话，
+        // 打开 Fe/每日自动拉列表都不再触发重登。失败静默回落自存 token。
+        val imported = runCatching { EtsSessionImport.importSession() }.getOrNull()
+        if (imported != null && imported.token.isNotBlank()) {
+            if (imported.deviceCode.isNotBlank()) {
+                runCatching { ETS100AuthManager.saveDeviceCode(context, imported.deviceCode) }
+            }
+            ETS100AuthManager.updateToken(context, imported.token)
+        }
         savedToken = ETS100AuthManager.getToken(context).orEmpty()
         parentId = ETS100AuthManager.getParentAccountId(context).orEmpty()
         if (savedToken.isEmpty() || parentId.isEmpty()) {

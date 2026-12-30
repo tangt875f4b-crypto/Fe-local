@@ -37,37 +37,46 @@ internal fun invalidateTokenIfExpired(context: Context, message: String?) {
 }
 
 /**
- * Token 过期时按顺序续期：
- * 1. 先同会话刷新旧 token（`/user/rebind-code`，不产生新登录，不顶号）；
- * 2. 刷新失败后，先 root 复用 e听说自己的登录态（读它私有存储的 token/device_code），
- *    复用成功即直接用，不重新登录，不顶号；
- * 3. 复用也失败，才用保存的账号密码重新登录兜底（会建新会话，可能顶号）。
- * 同会话刷新只需要旧 token，所以讯飞网页登录也能用，不再仅限密码登录。
+ * Token 过期时按顺序续期（2026-12-30 改序）：
+ * 1. 先 root 复用 e听说自己的登录态（forceFresh 重读）：与 e听说同
+ *    会话，不产生新登录，绝不顶号。复用到的若与刚失效的旧 token
+ *    相同，说明 e听说那份也已失效，跳过本步。
+ * 2. 复用不成，再同会话刷新旧 token（`/user/rebind-code`）。
+ *    注意该端点本是设备绑定，刷新可能轮换 token——旧顺序把它放
+ *    第一位，刷新一旦成功就可能把 e听说手里的 token 作废（顶号），
+ *    所以降到复用之后。
+ * 3. 都失败，才用保存的账号密码重新登录兜底（会建新会话，顶号；
+ *    诊断包实锤此前每次掉登录都走到了这一步）。
  * 每个结局只记一行日志（logcat + 文件日志），不记 token 值。
  */
 internal suspend fun renewEts100Token(context: Context): String? {
     val oldToken = ETS100AuthManager.getToken(context).orEmpty()
-    if (oldToken.isNotBlank()) {
-        val refreshed = runCatching { ETS100ApiClient.refreshToken(oldToken) }.getOrNull()
-        if (!refreshed.isNullOrBlank()) {
-            ETS100AuthManager.updateToken(context, refreshed)
-            Log.i(TAG, "已通过同会话刷新更新 Token（未重新登录，不顶号）")
-            FeFileLog.line("Token 续期：同会话刷新成功，未重新登录")
-            return refreshed
-        }
-        Log.w(TAG, "同会话刷新失败，尝试复用 e听说登录态")
-        FeFileLog.line("Token 续期：同会话刷新失败，尝试复用 e听说登录态")
-    }
-    val imported = runCatching { EtsSessionImport.importSession() }.getOrNull()
-    if (imported != null && imported.token.isNotBlank()) {
+    val imported = runCatching { EtsSessionImport.importSession(forceFresh = true) }.getOrNull()
+    if (imported != null && imported.token.isNotBlank() && imported.token != oldToken) {
         if (imported.deviceCode.isNotBlank()) {
             // 机器码格式不对时 saveDeviceCode 会 require 抛错：包起来，存不上也不影响 token 复用
             runCatching { ETS100AuthManager.saveDeviceCode(context, imported.deviceCode) }
         }
         ETS100AuthManager.updateToken(context, imported.token)
         Log.i(TAG, "已复用 e听说登录态，未重新登录")
-        FeFileLog.line("Token 续期：已复用 e听说登录态，未重新登录")
+        FeFileLog.line("Token 续期：已复用 e听说登录态（来源=${imported.sourceKey}），未重新登录，不顶号")
         return imported.token
+    }
+    if (imported != null && imported.token == oldToken && oldToken.isNotBlank()) {
+        FeFileLog.line("Token 续期：e听说登录态与失效 token 相同，尝试同会话刷新")
+    } else {
+        FeFileLog.line("Token 续期：复用 e听说登录态未成，尝试同会话刷新")
+    }
+    if (oldToken.isNotBlank()) {
+        val refreshed = runCatching { ETS100ApiClient.refreshToken(oldToken) }.getOrNull()
+        if (!refreshed.isNullOrBlank() && refreshed != oldToken) {
+            ETS100AuthManager.updateToken(context, refreshed)
+            Log.i(TAG, "已通过同会话刷新更新 Token（未重新登录）")
+            FeFileLog.line("Token 续期：同会话刷新成功，未重新登录")
+            return refreshed
+        }
+        Log.w(TAG, "同会话刷新失败")
+        FeFileLog.line("Token 续期：同会话刷新失败")
     }
     if (ETS100AuthManager.getLoginMethod(context) != ETS100AuthManager.LOGIN_METHOD_PASSWORD) {
         Log.w(TAG, "当前登录方式不支持自动重新登录：${ETS100AuthManager.getLoginMethod(context)}")

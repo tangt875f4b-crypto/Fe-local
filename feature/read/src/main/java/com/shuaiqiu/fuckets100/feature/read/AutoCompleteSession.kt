@@ -45,12 +45,16 @@ internal suspend fun resolveSession(context: Context): Session {
         // 只认一个在线会话，Fe 的会话会把 e听说顶掉。开跑前先 root 复用 e听说
         // 自己的登录态（只读，失败就回落），让 Fe 与 e听说用同一个会话，不顶号。
         // 复用失败/无 root 时回落到 Fe 自己存的 token，行为与以前一致。
-        val importedToken = runCatching { EtsSessionImport.importSession()?.token.orEmpty() }.getOrNull().orEmpty()
-        val token = if (importedToken.isNotBlank()) {
-            ETS100AuthManager.updateToken(context, importedToken)
-            FeFileLog.line("本次使用 e听说登录态同步，与 e听说同会话（不顶号）")
-            importedToken
+        val imported = runCatching { EtsSessionImport.importSession() }.getOrNull()
+        val token = if (imported != null && imported.token.isNotBlank()) {
+            if (imported.deviceCode.isNotBlank()) {
+                runCatching { ETS100AuthManager.saveDeviceCode(context, imported.deviceCode) }
+            }
+            ETS100AuthManager.updateToken(context, imported.token)
+            FeFileLog.line("本次使用 e听说登录态同步（来源=${imported.sourceKey}），与 e听说同会话（不顶号）")
+            imported.token
         } else {
+            FeFileLog.line("本次未能复用 e听说登录态，使用 Fe 自存 token（失效时续期会再试复用）")
             ETS100AuthManager.getToken(context).orEmpty()
         }
         if (token.isEmpty()) {
