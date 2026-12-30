@@ -1,13 +1,13 @@
 {
-  "versionCode": 42,
-  "versionName": "2.4.5-local",
-  "apkUrl": "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk",
+  "versionCode": 43,
+  "versionName": "2.4.6-local",
+  "apkUrl": "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.6-local-a9491317bdd/Fe_2.4.6-local-resigned.apk",
   "apkUrls": [
-    "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk",
-    "https://hk.gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk",
-    "https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.5-local-9ff4a214924/Fe_2.4.5-local-resigned.apk"
+    "https://gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.6-local-a9491317bdd/Fe_2.4.6-local-resigned.apk",
+    "https://hk.gh-proxy.com/https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.6-local-a9491317bdd/Fe_2.4.6-local-resigned.apk",
+    "https://github.com/tangt875f4b-crypto/Fe-local/releases/download/v2.4.6-local-a9491317bdd/Fe_2.4.6-local-resigned.apk"
   ],
-  "sha256": "cc4eec6c9ddc2afef275a1f74b8c9ff953f88ee8f64a5d58fd84362de0978820",
-  "changelog": "修复检查更新：清单地址改多镜像依次尝试（gh-proxy、hk.gh-proxy、直连），国内不再因连不上 raw 而检测不到更新。注意：2.4.3 及更旧版本清单地址写死，仍检测不到，需手动装一次本版，之后云更新正常。",
+  "sha256": "8873c178cafb5324f5d928e86316bd23d39777d3ddcacf323f64439d05f44e3a",
+  "changelog": "修复一开作业就掉 e听说登录：拉列表/开跑/续期都先复用 e听说自己的登录态（认准 login_user_token，不再拿错其他 token），与 e听说同会话，不再账号密码重登顶号。装上后请确认 Fe 已获 root 授权（复用登录态需要读 e听说私有存储）。",
   "force": false
 }
